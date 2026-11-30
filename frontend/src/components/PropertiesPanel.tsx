@@ -79,7 +79,7 @@ export function PropertiesPanel() {
   const field = (label: string, value: string, key: string) => (
     <div key={key} style={{ marginBottom: 8 }}>
       <label style={labelStyle}>{label}</label>
-      <input
+      <input aria-label={label}
         className="chrome-input"
         type="text"
         value={value}
@@ -134,7 +134,7 @@ export function PropertiesPanel() {
   const orientationControl = (onChange: (next: Orientation) => void) => (
     <div style={{ marginBottom: 8 }}>
       <label style={labelStyle}>{t('panel.orientation')}</label>
-      <select
+      <select aria-label={t('panel.orientation')}
         className="chrome-input"
         value={el.orientation ?? 'N'}
         onChange={e => onChange(e.target.value as Orientation)}
@@ -209,7 +209,7 @@ export function PropertiesPanel() {
       {el.dynamic && (
         <div style={{ marginBottom: 8 }}>
           <label style={labelStyle}>{t('panel.varName')}</label>
-          <input
+          <input aria-label={t('panel.varName')}
             className="chrome-input"
             type="text"
             value={el.variableName ?? ''}
@@ -259,25 +259,25 @@ export function PropertiesPanel() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 4 }}>
         <div>
           <label style={labelStyle}>{`X ${m.label}`}</label>
-          <NumberInput key={m.unit} min={0} decimals={m.decimals} step={m.step} value={m.show(el.x)}
+          <NumberInput ariaLabel={`X ${m.label}`} key={m.unit} min={0} decimals={m.decimals} step={m.step} value={m.show(el.x)}
             onCommit={v => updateElement(el.id, { x: m.read(v) })}
           />
         </div>
         <div>
           <label style={labelStyle}>{`Y ${m.label}`}</label>
-          <NumberInput key={m.unit} min={0} decimals={m.decimals} step={m.step} value={m.show(el.y)}
+          <NumberInput ariaLabel={`Y ${m.label}`} key={m.unit} min={0} decimals={m.decimals} step={m.step} value={m.show(el.y)}
             onCommit={v => updateElement(el.id, { y: m.read(v) })}
           />
         </div>
         <div>
           <label style={labelStyle}>{`W ${m.label}`}</label>
-          <NumberInput key={m.unit} min={m.min} decimals={m.decimals} step={m.step} value={m.show(box.width)}
+          <NumberInput ariaLabel={`W ${m.label}`} key={m.unit} min={m.min} decimals={m.decimals} step={m.step} value={m.show(box.width)}
             onCommit={v => setSize({ width: Math.max(1, m.read(v)) })}
           />
         </div>
         <div>
           <label style={labelStyle}>{`H ${m.label}`}</label>
-          <NumberInput key={m.unit} min={m.min} decimals={m.decimals} step={m.step} value={m.show(box.height)}
+          <NumberInput ariaLabel={`H ${m.label}`} key={m.unit} min={m.min} decimals={m.decimals} step={m.step} value={m.show(box.height)}
             onCommit={v => setSize({ height: Math.max(1, m.read(v)) })}
           />
         </div>
@@ -345,7 +345,7 @@ export function PropertiesPanel() {
           {!el.filled && (
             <div>
               <label style={labelStyle}>{`${t('panel.border')} ${m.label}`}</label>
-              <NumberInput key={m.unit} min={m.min} decimals={m.decimals} step={m.step} value={m.show(el.thickness ?? 8)}
+              <NumberInput ariaLabel={`${t('panel.border')} ${m.label}`} key={m.unit} min={m.min} decimals={m.decimals} step={m.step} value={m.show(el.thickness ?? 8)}
                 onCommit={v => updateElement(el.id, { thickness: Math.max(1, m.read(v)) })}
               />
             </div>
@@ -353,7 +353,7 @@ export function PropertiesPanel() {
           <div>
             {/* ^GB corner rounding: 0 (square) to 8 (heaviest) */}
             <label style={labelStyle}>{t('panel.corners')}</label>
-            <select
+            <select aria-label={t('panel.corners')}
               className="chrome-input"
               value={el.rounding ?? 0}
               onChange={e => updateElement(el.id, { rounding: Number(e.target.value) || undefined })}
@@ -380,7 +380,7 @@ export function PropertiesPanel() {
             <div style={{ marginBottom: 8 }}>
               {/* Darker than the threshold prints black */}
               <label style={labelStyle}>{t('panel.threshold', { pct: Math.round(imageSource.threshold / 2.55) })}</label>
-              <input
+              <input aria-label={t('panel.threshold', { pct: Math.round(imageSource.threshold / 2.55) })}
                 type="range"
                 min={10}
                 max={245}
@@ -412,7 +412,7 @@ export function PropertiesPanel() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
             <div>
               <label style={labelStyle}>{t('panel.fontSize')}</label>
-              <NumberInput min={1} max={999} decimals={0}
+              <NumberInput ariaLabel={t('panel.fontSize')} min={1} max={999} decimals={0}
                 value={el.fontSize ?? 30}
                 onCommit={fontSize => {
                   // Keep a custom ^A width in proportion to the new height
@@ -425,7 +425,7 @@ export function PropertiesPanel() {
             </div>
             <div>
               <label style={labelStyle}>{t('panel.font')}</label>
-              <select
+              <select aria-label={t('panel.font')}
                 className="chrome-input"
                 value={el.fontName ?? '0'}
                 onChange={e => updateElement(el.id, { fontName: e.target.value })}
@@ -456,7 +456,7 @@ export function PropertiesPanel() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <div>
                   <label style={labelStyle}>{t('panel.alignment')}</label>
-                  <select
+                  <select aria-label={t('panel.alignment')}
                     className="chrome-input"
                     value={el.block.justify}
                     onChange={e => updateElement(el.id, {
@@ -471,7 +471,7 @@ export function PropertiesPanel() {
                 </div>
                 <div>
                   <label style={labelStyle}>{t('panel.maxLines')}</label>
-                  <NumberInput min={1} max={9} decimals={0}
+                  <NumberInput ariaLabel={t('panel.maxLines')} min={1} max={9} decimals={0}
                     value={el.block.maxLines}
                     onCommit={maxLines => updateElement(el.id, { block: { ...el.block!, maxLines } })}
                   />
@@ -503,11 +503,11 @@ export function PropertiesPanel() {
             return (
               <div style={{ marginBottom: 8 }}>
                 <label style={labelStyle} title={t('panel.dmModuleSizeTitle')}>{t('panel.dmModuleSize')}</label>
-                <NumberInput min={DATAMATRIX_MIN_MODULE} max={DATAMATRIX_MAX_MODULE} decimals={0} value={dmModuleSize(el)}
+                <NumberInput ariaLabel={t('panel.dmModuleSize')} min={DATAMATRIX_MIN_MODULE} max={DATAMATRIX_MAX_MODULE} decimals={0} value={dmModuleSize(el)}
                   onCommit={v => updateElement(el.id, dmModuleSizePatch(el, v, samples))}
                 />
                 <label style={{ ...labelStyle, marginTop: 8 }} title={t('panel.dmSymbolSizeTitle')}>{t('panel.dmSymbolSize')}</label>
-                <select
+                <select aria-label={t('panel.dmSymbolSize')}
                   className="chrome-input"
                   value={el.dmSize ?? ''}
                   onChange={e => updateElement(el.id, dmSizePatch(el, e.target.value === '' ? undefined : Number(e.target.value), samples))}
@@ -540,7 +540,7 @@ export function PropertiesPanel() {
             return (
               <div style={{ marginBottom: 8 }}>
                 <label style={labelStyle} title={t('panel.qrMagnificationTitle')}>{t('panel.qrMagnification')}</label>
-                <NumberInput min={1} max={10} decimals={0} value={qrMagnification(el)}
+                <NumberInput ariaLabel={t('panel.qrMagnification')} min={1} max={10} decimals={0} value={qrMagnification(el)}
                   onCommit={v => updateElement(el.id, qrMagnificationPatch(el, v, samples))}
                 />
                 {printed && (
@@ -580,7 +580,7 @@ export function PropertiesPanel() {
                 <>
                   <div style={{ marginBottom: 8 }}>
                     <label style={labelStyle} title={t('panel.codeModeTitle')}>{t('panel.codeMode')}</label>
-                    <select
+                    <select aria-label={t('panel.codeMode')}
                       className="chrome-input"
                       value={el.codeAuto ? 'A' : el.codeSet ? 'M' : 'N'}
                       onChange={e => updateElement(el.id, code128ModePatch(el, e.target.value as Code128Mode, samples))}
@@ -599,14 +599,14 @@ export function PropertiesPanel() {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
                     <div>
                       <label style={labelStyle} title={t('panel.barWidthTitle')}>{t('panel.barWidth')}</label>
-                      <NumberInput min={1} max={10} decimals={0} value={el.moduleWidth!}
+                      <NumberInput ariaLabel={t('panel.barWidth')} min={1} max={10} decimals={0} value={el.moduleWidth!}
                         onCommit={moduleWidth => updateElement(el.id, barWidthPatch(el, moduleWidth, samples))}
                       />
                     </div>
                     {code128Value(el).includes('{{') && (
                       <div>
                         <label style={labelStyle} title={t('panel.charactersTitle')}>{t('panel.characters')}</label>
-                        <NumberInput min={1} max={60} decimals={0}
+                        <NumberInput ariaLabel={t('panel.characters')} min={1} max={60} decimals={0}
                           value={el.expectedChars ?? CODE128_PLACEHOLDER_CHARS}
                           onCommit={chars => updateElement(el.id, expectedCharsPatch(el, chars, samples))}
                         />

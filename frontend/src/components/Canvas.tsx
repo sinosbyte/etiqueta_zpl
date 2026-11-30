@@ -27,6 +27,7 @@ import { useT, t as translate } from '../i18n';
 import { barcodeFit } from '../utils/barcodeFit';
 import { boundsIssue, boundsIssues } from '../utils/labelBounds';
 import { turnedSize } from '../utils/rotation';
+import { elementLabel } from '../utils/pageTransferActions';
 
 const GUIDE_COLOR = '#ec4899';
 
@@ -188,6 +189,7 @@ function DraggableElement({ element, scale, groupOffset }: { element: DesignElem
       style={style}
       {...listeners}
       {...attributes}
+      aria-label={elementLabel(element)}
       onPointerDown={mergedPointerDown}
       onKeyDown={e => { if (e.key === 'Delete' && isSelected) deleteElement(element.id); }}
     >

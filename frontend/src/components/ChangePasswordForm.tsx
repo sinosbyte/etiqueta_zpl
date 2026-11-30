@@ -44,15 +44,15 @@ export function ChangePasswordForm({ onDone }: Props) {
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-testid="change-password">
       <div>
         <label style={label}>{t('password.current')}</label>
-        <input className="chrome-input" style={{ width: '100%' }} type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} />
+        <input aria-label={t('password.current')} className="chrome-input" style={{ width: '100%' }} type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} />
       </div>
       <div>
         <label style={label}>{t('password.new')}</label>
-        <input className="chrome-input" style={{ width: '100%' }} type="password" autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} placeholder={t('password.newPlaceholder')} />
+        <input aria-label={t('password.new')} className="chrome-input" style={{ width: '100%' }} type="password" autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} placeholder={t('password.newPlaceholder')} />
       </div>
       <div>
         <label style={label}>{t('password.confirm')}</label>
-        <input className="chrome-input" style={{ width: '100%' }} type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} />
+        <input aria-label={t('password.confirm')} className="chrome-input" style={{ width: '100%' }} type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} />
       </div>
       {error && (
         <div role="alert" style={{ fontSize: 12, color: 'var(--status-error)', background: 'var(--status-error-subtle)', borderRadius: 5, padding: '7px 10px' }}>

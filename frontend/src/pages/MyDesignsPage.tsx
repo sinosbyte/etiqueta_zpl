@@ -76,6 +76,7 @@ function DesignCard({ design, onOpen, onDelete, onDuplicate, canDelete, onLoadVe
           <input
             autoFocus
             className="chrome-input"
+            aria-label={t('save.designName')}
             style={{ fontWeight: 500, fontSize: 13 }}
             value={draftName}
             onChange={e => setDraftName(e.target.value)}
@@ -311,6 +312,7 @@ export function MyDesignsPage({ onBack }: Props) {
           </svg>
           <input
             type="text"
+            aria-label={t('designs.search')}
             placeholder={t('designs.search')}
             value={search}
             onChange={e => setSearch(e.target.value)}

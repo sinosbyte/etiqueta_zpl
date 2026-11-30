@@ -58,6 +58,7 @@ export function ExportModal({ onClose, zplOverride }: Props) {
           <button
             onClick={onClose}
             className="chrome-icon-btn"
+            aria-label={t('common.close')}
             style={{ fontSize: 18, color: 'var(--chrome-text-faint)' }}
           >×</button>
         </div>

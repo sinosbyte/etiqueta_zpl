@@ -1,5 +1,7 @@
 import React from 'react';
+import '../utils/monacoSetup';
 import Editor from '@monaco-editor/react';
+import { CodeEditorLoading } from './CodeEditorLoading';
 import { useDesignerStore } from '../store/useDesignerStore';
 import { registerZplLanguage, ZPL_LANGUAGE_ID } from '../utils/zplLanguage';
 import { useT } from '../i18n';
@@ -64,6 +66,7 @@ export function CodeEditor() {
           defaultLanguage={ZPL_LANGUAGE_ID}
           beforeMount={registerZplLanguage}
           theme="vs-dark"
+          loading={<CodeEditorLoading />}
           value={zplCode}
           onChange={v => { if (!readOnly) onCodeChange(v ?? ''); }}
           options={{

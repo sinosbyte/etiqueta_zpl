@@ -77,6 +77,7 @@ export function TabSwitcher() {
             onClick={() => setZoom(zoom - ZOOM_100 * 0.25)}
             style={{ width: 24, height: 24, fontSize: 16 }}
             title={t('zoom.out')}
+            aria-label={t('zoom.out')}
           >−</button>
           <button
             onClick={() => setZoom(ZOOM_100)}
@@ -105,6 +106,7 @@ export function TabSwitcher() {
             onClick={() => setZoom(zoom + ZOOM_100 * 0.25)}
             style={{ width: 24, height: 24, fontSize: 16 }}
             title={t('zoom.in')}
+            aria-label={t('zoom.in')}
           >+</button>
         </div>
       )}

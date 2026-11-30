@@ -94,6 +94,7 @@ export const ptBR: Record<keyof typeof en, string> = {
   'zoom.reset': 'Voltar para 100%',
 
   'code.sync': 'As alterações sincronizam automaticamente',
+  'code.loading': 'Carregando o editor de código…',
 
   'preview.title': 'Pré-visualização',
   'preview.rendering': 'Gerando…',
@@ -398,6 +399,7 @@ export const ptBR: Record<keyof typeof en, string> = {
   'zpl.unknownError': 'erro desconhecido',
   // Páginas: um design pode ter uma segunda página, impressa depois da primeira
   'toolbar.addPage': '+ Quebra de página',
+  'toolbar.addPageShort': '+ Página',
   'toolbar.addPageTitle': 'Adicionar uma segunda página abaixo da primeira, com o mesmo tamanho de etiqueta',
   'toolbar.addPageMax': 'O modelo já tem duas páginas (limite desta versão)',
   'page.title': 'Página {n}',
