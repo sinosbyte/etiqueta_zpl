@@ -1,10 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Toolbar } from './components/Toolbar';
 import { Sidebar } from './components/Sidebar';
 import { Canvas } from './components/Canvas';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { TabSwitcher } from './components/TabSwitcher';
-import { CodeEditor } from './components/CodeEditor';
 import { SaveDesignModal } from './components/SaveDesignModal';
 import { KeyboardShortcuts } from './components/KeyboardShortcuts';
 import { Toasts } from './components/Toasts';
@@ -16,6 +15,13 @@ import { useAuthStore } from './store/useAuthStore';
 import { useDesignsStore } from './store/useDesignsStore';
 import { useWarnBeforeUnload } from './hooks/useUnsavedChanges';
 import { LoginPage } from './pages/LoginPage';
+import { CodeEditorLoading } from './components/CodeEditorLoading';
+
+// The code editor (Monaco, from the app itself) is loaded only when the Code or Side by side tab is opened
+const LazyCodeEditor = lazy(() => import('./components/CodeEditor').then(m => ({ default: m.CodeEditor })));
+function CodeEditor() {
+  return <Suspense fallback={<CodeEditorLoading />}><LazyCodeEditor /></Suspense>;
+}
 import { SignUpPage } from './pages/SignUpPage';
 import { MyDesignsPage } from './pages/MyDesignsPage';
 import { TemplatesPage } from './pages/TemplatesPage';

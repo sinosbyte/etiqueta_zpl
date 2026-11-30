@@ -79,7 +79,8 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
   return (
     <>
       <header style={{
-        // One row of 44 px as always; in a narrow window the controls wrap to a second row instead of overflowing
+        // One row of 44 px as always; in narrower windows the buttons keep only their icons (index.css, .tb-label)
+        // and, narrower still, the controls wrap to a second row instead of overflowing
         minHeight: 44,
         flexWrap: 'wrap',
         rowGap: 4,
@@ -101,7 +102,7 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
             <rect x="11" y="9" width="4" height="1.5" fill="var(--chrome-text-muted)"/>
             <rect x="4" y="16" width="12" height="1.5" rx="0.75" fill="var(--chrome-text-faint)"/>
           </svg>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--chrome-text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+          <span className="tb-brand" style={{ fontSize: 13, fontWeight: 600, color: 'var(--chrome-text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
             ZPL Designer
           </span>
           {activeDesignName && (
@@ -134,6 +135,7 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
           onClick={undo}
           disabled={!canUndo}
           title={t('toolbar.undo')}
+          aria-label={t('toolbar.undo')}
           style={{ opacity: canUndo ? 1 : 0.3 }}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -146,6 +148,7 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
           onClick={redo}
           disabled={!canRedo}
           title={t('toolbar.redo')}
+          aria-label={t('toolbar.redo')}
           style={{ opacity: canRedo ? 1 : 0.3 }}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -243,6 +246,7 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
                 className="chrome-icon-btn"
                 onClick={() => alignElements(dir)}
                 title={title}
+                aria-label={title}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                   <path d={path} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -259,6 +263,7 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
                 className="chrome-icon-btn"
                 onClick={() => distributeElements(axis)}
                 title={title}
+                aria-label={title}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                   <path d={path} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -300,9 +305,11 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
             onClick={addPage}
             disabled={pages.length >= MAX_PAGES}
             title={pages.length >= MAX_PAGES ? t('toolbar.addPageMax') : t('toolbar.addPageTitle')}
+            aria-label={t('toolbar.addPage')}
             style={{ height: 24, fontSize: 11, padding: '0 8px', whiteSpace: 'nowrap', marginLeft: 4, opacity: pages.length >= MAX_PAGES ? 0.4 : 1 }}
           >
-            {t('toolbar.addPage')}
+            <span className="tb-label tb-label-secondary">{t('toolbar.addPage')}</span>
+            <span className="tb-short">{t('toolbar.addPageShort')}</span>
           </button>
         </div>
 
@@ -315,13 +322,14 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
           className="chrome-btn chrome-btn-ghost"
           onClick={() => void requestNewLabel()}
           title={t('toolbar.newLabelTitle')}
+          aria-label={t('toolbar.newLabel')}
           data-testid="toolbar-new-label"
         >
           <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
             <path d="M3 1h5l3 3v7a1 1 0 01-1 1H3a1 1 0 01-1-1V2a1 1 0 011-1z" stroke="currentColor" strokeWidth="1.3"/>
             <path d="M6.5 5.5v4M4.5 7.5h4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
           </svg>
-          {t('toolbar.newLabel')}
+          <span className="tb-label tb-label-secondary">{t('toolbar.newLabel')}</span>
         </button>
         )}
         {hasDesigns(me?.role) && (
@@ -329,13 +337,14 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
           className="chrome-btn chrome-btn-ghost"
           onClick={() => openSaveModal()}
           title={t('toolbar.saveTitle')}
+          aria-label={t('toolbar.save')}
           data-testid="toolbar-save"
         >
           <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
             <path d="M2 11V3.5L4.5 1h5.5a1 1 0 011 1v9a1 1 0 01-1 1H3a1 1 0 01-1-1z" stroke="currentColor" strokeWidth="1.3"/>
             <path d="M4 1v3h5V1M4 7h5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
           </svg>
-          {t('toolbar.save')}
+          <span className="tb-label tb-label-primary">{t('toolbar.save')}</span>
         </button>
         )}
         {/* The Sinosbyte administrators edit templates only (Fase 06, etapa 3) */}
@@ -345,25 +354,28 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
           className="chrome-btn chrome-btn-ghost"
           onClick={handlePreview}
           title={t('toolbar.previewTitle')}
+          aria-label={t('toolbar.preview')}
           data-testid="toolbar-preview"
         >
           <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
             <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" strokeWidth="1.3"/>
             <circle cx="6.5" cy="6.5" r="2" fill="currentColor"/>
           </svg>
-          {t('toolbar.preview')}
+          <span className="tb-label tb-label-secondary">{t('toolbar.preview')}</span>
         </button>
 
         <button
           className="chrome-btn chrome-btn-success"
           onClick={handleExport}
           title={t('toolbar.exportTitle')}
+          aria-label={t('toolbar.export')}
+          data-testid="toolbar-export"
         >
           <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
             <path d="M6.5 1v8M3.5 6l3 3 3-3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
             <path d="M1 10h11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
           </svg>
-          {t('toolbar.export')}
+          <span className="tb-label tb-label-primary">{t('toolbar.export')}</span>
         </button>
 
         {divider}
@@ -374,6 +386,7 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
           className="chrome-btn chrome-btn-ghost"
           onClick={() => navigate('account')}
           title={t('account.title')}
+          aria-label={me?.username ? `${t('account.title')}: ${me.username}` : t('account.title')}
           data-testid="toolbar-account"
           style={{ gap: 6, fontSize: 12, maxWidth: 160 }}
         >
@@ -381,13 +394,14 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
             <circle cx="7" cy="4.8" r="2.4" stroke="currentColor" strokeWidth="1.3"/>
             <path d="M2.5 12.5c0-2.3 2-3.8 4.5-3.8s4.5 1.5 4.5 3.8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
           </svg>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me?.username ?? t('account.title')}</span>
+          <span className="tb-label tb-label-secondary" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{me?.username ?? t('account.title')}</span>
         </button>
 
         <button
           className="chrome-icon-btn"
           onClick={() => void requestLogout()}
           title={t('toolbar.logout')}
+          aria-label={t('toolbar.logout')}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M5 2H3a1 1 0 00-1 1v8a1 1 0 001 1h2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>

@@ -170,6 +170,18 @@
 }
 
 /* Icon button — square, no text */
+/* Top bar in narrower windows (Etapa 5): the brand and the secondary buttons (New label, Preview, account)
+   keep only their icons, then Save and Export too; the tooltips and accessible names stay. Below that the bar
+   wraps to a second row. */
+.tb-short { display: none; }
+@media (max-width: 1700px) {
+  .tb-brand, .tb-label-secondary { display: none; }
+  .tb-short { display: inline; }
+}
+@media (max-width: 1300px) {
+  .tb-label-primary { display: none; }
+}
+
 .chrome-icon-btn {
   display: inline-flex;
   align-items: center;

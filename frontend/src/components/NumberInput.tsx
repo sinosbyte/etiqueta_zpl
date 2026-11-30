@@ -11,6 +11,8 @@ interface Props {
   className?: string;
   style?: React.CSSProperties;
   title?: string;
+  /** The field's name for screen readers (when the label beside it is not linked to it); defaults to the title */
+  ariaLabel?: string;
 }
 
 // Accepts "37,4" as well as "37.4"
@@ -24,7 +26,7 @@ const parse = (text: string): number | null => {
 // entry reverts. Shift makes the arrows step ten times as far.
 // (A controlled <input type="number"> rewrote the value on every keystroke, so
 // clearing the field or typing a decimal separator made it jump.)
-export function NumberInput({ value, onCommit, min = -Infinity, max = Infinity, decimals = 1, step, className = 'chrome-input', style, title }: Props) {
+export function NumberInput({ value, onCommit, min = -Infinity, max = Infinity, decimals = 1, step, className = 'chrome-input', style, title, ariaLabel }: Props) {
   const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
   // Commit to the element that was being edited when the field got focus,
@@ -58,6 +60,7 @@ export function NumberInput({ value, onCommit, min = -Infinity, max = Infinity, 
         className={className}
         style={inputStyle}
         title={title}
+        aria-label={ariaLabel ?? title}
         type="text"
         inputMode="decimal"
         value={draft ?? format(value)}

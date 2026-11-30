@@ -186,7 +186,7 @@ export function TokensPage({ onBack }: Props) {
         <form onSubmit={create} style={{ ...card, display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={{ fontSize: 11, color: 'var(--chrome-text-faint)', display: 'block', marginBottom: 4 }}>{t('tokens.name')}</label>
-            <input
+            <input aria-label={t('tokens.name')}
               className="chrome-input"
               style={{ width: '100%' }}
               value={name}
@@ -197,7 +197,7 @@ export function TokensPage({ onBack }: Props) {
           </div>
           <div>
             <label style={{ fontSize: 11, color: 'var(--chrome-text-faint)', display: 'block', marginBottom: 4 }}>{t('tokens.validity')}</label>
-            <select className="chrome-input" value={days} onChange={e => setDays(e.target.value)}>
+            <select aria-label={t('tokens.validity')} className="chrome-input" value={days} onChange={e => setDays(e.target.value)}>
               <option value="0">{t('tokens.noExpiry')}</option>
               <option value="90">{t('tokens.days90')}</option>
               <option value="365">{t('tokens.year1')}</option>

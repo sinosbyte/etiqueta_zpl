@@ -11,6 +11,7 @@ export function LanguageSelect({ style }: { style?: React.CSSProperties }) {
       value={lang}
       onChange={e => setLang(e.target.value as Lang)}
       title={t('toolbar.language')}
+      aria-label={t('toolbar.language')}
       style={{ width: 92, padding: '2px 4px', ...style }}
     >
       {LANGUAGES.map(l => <option key={l.lang} value={l.lang}>{l.label}</option>)}

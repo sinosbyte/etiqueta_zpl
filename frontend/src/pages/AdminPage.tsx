@@ -144,15 +144,15 @@ export function UsersPanel({ companyId, setCompanyId }: { companyId?: number; se
       <form onSubmit={create} style={{ ...card, display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }} data-testid="new-user">
         <div style={{ flex: 1, minWidth: 160 }}>
           <label style={{ fontSize: 11, color: 'var(--chrome-text-faint)', display: 'block', marginBottom: 4 }}>{t('admin.username')}</label>
-          <input className="chrome-input" style={{ width: '100%' }} value={form.username} maxLength={50} onChange={e => setForm({ ...form, username: e.target.value })} />
+          <input aria-label={t('admin.username')} className="chrome-input" style={{ width: '100%' }} value={form.username} maxLength={50} onChange={e => setForm({ ...form, username: e.target.value })} />
         </div>
         <div style={{ flex: 1, minWidth: 200 }}>
           <label style={{ fontSize: 11, color: 'var(--chrome-text-faint)', display: 'block', marginBottom: 4 }}>{t('admin.email')}</label>
-          <input className="chrome-input" style={{ width: '100%' }} type="email" value={form.email} maxLength={254} onChange={e => setForm({ ...form, email: e.target.value })} />
+          <input aria-label={t('admin.email')} className="chrome-input" style={{ width: '100%' }} type="email" value={form.email} maxLength={254} onChange={e => setForm({ ...form, email: e.target.value })} />
         </div>
         <div>
           <label style={{ fontSize: 11, color: 'var(--chrome-text-faint)', display: 'block', marginBottom: 4 }}>{t('admin.roleLabel')}</label>
-          <select className="chrome-input" value={form.role} onChange={e => setForm({ ...form, role: e.target.value as Role })}>
+          <select aria-label={t('admin.roleLabel')} className="chrome-input" value={form.role} onChange={e => setForm({ ...form, role: e.target.value as Role })}>
             {roles.map(r => <option key={r} value={r}>{t(roleKey(r))}</option>)}
           </select>
         </div>
@@ -259,11 +259,11 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
       {shown && <TemporaryPassword username={shown.username} password={shown.password} onClose={() => setShown(null)} />}
       <form onSubmit={create} style={{ ...card, display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }} data-testid="new-company">
         <div style={{ flex: 1, minWidth: 180 }}><label style={label}>{t('admin.companyName')}</label>
-          <input className="chrome-input" style={{ width: '100%' }} value={form.name} maxLength={100} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
+          <input aria-label={t('admin.companyName')} className="chrome-input" style={{ width: '100%' }} value={form.name} maxLength={100} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
         <div style={{ flex: 1, minWidth: 150 }}><label style={label}>{t('admin.firstAdmin')}</label>
-          <input className="chrome-input" style={{ width: '100%' }} value={form.username} maxLength={50} onChange={e => setForm({ ...form, username: e.target.value })} /></div>
+          <input aria-label={t('admin.firstAdmin')} className="chrome-input" style={{ width: '100%' }} value={form.username} maxLength={50} onChange={e => setForm({ ...form, username: e.target.value })} /></div>
         <div style={{ flex: 1, minWidth: 190 }}><label style={label}>{t('admin.email')}</label>
-          <input className="chrome-input" style={{ width: '100%' }} type="email" value={form.email} maxLength={254} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
+          <input aria-label={t('admin.email')} className="chrome-input" style={{ width: '100%' }} type="email" value={form.email} maxLength={254} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
         <button type="submit" className="chrome-btn chrome-btn-primary" style={{ fontSize: 12 }}>{t('admin.createCompany')}</button>
         {formError && <div role="alert" style={{ width: '100%', fontSize: 12, color: 'var(--status-error)' }}>{formError}</div>}
       </form>
@@ -279,7 +279,7 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
                 <td style={td}>
                   {renaming?.id === c.id ? (
                     <form onSubmit={e => { e.preventDefault(); void change(c, { name: renaming.name.trim() }); }} style={{ display: 'flex', gap: 6 }}>
-                      <input className="chrome-input" value={renaming.name} maxLength={100} autoFocus onChange={e => setRenaming({ id: c.id, name: e.target.value })} />
+                      <input className="chrome-input" aria-label={t('admin.companyName')} value={renaming.name} maxLength={100} autoFocus onChange={e => setRenaming({ id: c.id, name: e.target.value })} />
                       <button type="submit" className="chrome-btn chrome-btn-primary" style={{ fontSize: 12 }} disabled={!!companyNameProblem(renaming.name)}>{t('admin.save')}</button>
                       <button type="button" className="chrome-btn chrome-btn-ghost" style={{ fontSize: 12 }} onClick={() => setRenaming(null)}>{t('common.cancel')}</button>
                     </form>

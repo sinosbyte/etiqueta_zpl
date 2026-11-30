@@ -73,7 +73,7 @@ describe('the answers of the server about the quota', () => {
   });
 
   test('with the time it is back, the message says it, in Brasilia time', async () => {
-    const at = new Date('2026-11-30T17:05:00Z');
+    const at = new Date('2099-11-30T17:05:00Z');
     answer(json(429, { error: 'Labelary daily limit of this server reached', code: 'quota-internal', retryAt: at.toISOString(), remaining: 0 }, { 'Retry-After': '7200' }));
     const e = await apiFetchBlob('/api/preview', { method: 'POST', body: '{}' }).catch(x => x);
     expect(e.message).toContain('Volta a ficar disponível em 30/11 às 14:05 (horário de Brasília).');
@@ -83,7 +83,7 @@ describe('the answers of the server about the quota', () => {
 
   test('in English too', async () => {
     useLangStore.setState({ lang: 'en' });
-    answer(json(429, { error: 'Labelary quota is used up for now', code: 'quota-external', retryAt: '2026-11-30T17:05:00.000Z' }));
+    answer(json(429, { error: 'Labelary quota is used up for now', code: 'quota-external', retryAt: '2099-11-30T17:05:00.000Z' }));
     const e = await apiFetchBlob('/api/preview', { method: 'POST', body: '{}' }).catch(x => x);
     expect(e.message).toContain('reached its own daily quota');
     expect(e.message).toContain('It will be available again on 11/30 at 2:05 PM (Brasilia time).');
@@ -126,7 +126,7 @@ describe('the answers of the server about the quota', () => {
 
 describe('the state of the quota on screen', () => {
   test('an answer that says it is out is known everywhere, with the time it is back', async () => {
-    const at = '2026-11-30T17:05:00.000Z';
+    const at = '2099-11-30T17:05:00.000Z';
     answer(json(429, { error: 'Labelary quota is used up for now', code: 'quota-external', retryAt: at, remaining: 0 }));
     await apiFetchBlob('/api/preview', { method: 'POST', body: '{}' }).catch(() => undefined);
     expect(useLabelaryStore.getState()).toMatchObject({ availability: 'blocked', remaining: 0 });
@@ -159,10 +159,10 @@ describe('the state of the quota on screen', () => {
     answer(json(200, { state: 'low', remaining: 120, retryAt: null }));
     await useLabelaryStore.getState().refresh();
     expect(useLabelaryStore.getState()).toMatchObject({ availability: 'low', remaining: 120 });
-    answer(json(200, { state: 'blocked', remaining: 0, retryAt: '2026-11-30T17:05:00.000Z' }));
+    answer(json(200, { state: 'blocked', remaining: 0, retryAt: '2099-11-30T17:05:00.000Z' }));
     await useLabelaryStore.getState().refresh();
     expect(useLabelaryStore.getState().availability).toBe('blocked');
-    expect(useLabelaryStore.getState().retryAt?.toISOString()).toBe('2026-11-30T17:05:00.000Z');
+    expect(useLabelaryStore.getState().retryAt?.toISOString()).toBe('2099-11-30T17:05:00.000Z');
   });
 
   test('a state that cannot be read is "unavailable"; no network leaves what was known', async () => {
@@ -211,10 +211,10 @@ describe('the editor keeps working with the preview out', () => {
 
 describe('room kept for a mass export', () => {
   test('the status is read as a date and the numbers it says', async () => {
-    answer(json(200, { state: 'blocked', remaining: 0, retryAt: '2026-11-30T17:05:00.000Z' }));
+    answer(json(200, { state: 'blocked', remaining: 0, retryAt: '2099-11-30T17:05:00.000Z' }));
     const s = await fetchStatus();
     expect(s.state).toBe('blocked');
-    expect(s.retryAt?.toISOString()).toBe('2026-11-30T17:05:00.000Z');
+    expect(s.retryAt?.toISOString()).toBe('2099-11-30T17:05:00.000Z');
   });
 
   test('a few extra are kept for tries that must be repeated: 10%, never less than 2 nor more than 50', () => {
@@ -238,7 +238,7 @@ describe('room kept for a mass export', () => {
   });
 
   test('if there is not room for the labels it is refused, with what there is and when it may be back', async () => {
-    const at = '2026-11-30T17:05:00.000Z';
+    const at = '2099-11-30T17:05:00.000Z';
     answer(json(429, { error: 'Labelary daily limit of this server reached', code: 'quota-internal', remaining: 40, retryAt: at }));
     const e = await holdForExport(100).catch(x => x);
     expect(e).toBeInstanceOf(HoldDenied);
@@ -248,7 +248,7 @@ describe('room kept for a mass export', () => {
   });
 
   test('a block of the service is refused at once, with its message', async () => {
-    answer(json(429, { error: 'Labelary quota is used up for now', code: 'quota-external', retryAt: '2026-11-30T17:05:00.000Z', remaining: 0 }));
+    answer(json(429, { error: 'Labelary quota is used up for now', code: 'quota-external', retryAt: '2099-11-30T17:05:00.000Z', remaining: 0 }));
     const e = await holdForExport(5).catch(x => x);
     expect(e).toMatchObject({ code: 'quota-external' });
     expect(e.message).toMatch(/cota diária dele/);
@@ -278,8 +278,8 @@ describe('room kept for a mass export', () => {
 });
 
 describe('a second export of the same user, and the room for exports being all taken', () => {
-  const active = { error: 'An export of yours is already holding room', code: 'hold-active', retryAt: '2026-11-30T17:05:00.000Z' };
-  const capacity = { error: 'Export capacity is busy, try again in a few minutes', code: 'hold-capacity', retryAt: '2026-11-30T17:05:00.000Z', remaining: 100 };
+  const active = { error: 'An export of yours is already holding room', code: 'hold-active', retryAt: '2099-11-30T17:05:00.000Z' };
+  const capacity = { error: 'Export capacity is busy, try again in a few minutes', code: 'hold-capacity', retryAt: '2099-11-30T17:05:00.000Z', remaining: 100 };
 
   test('"hold-active" (409) says another export of the user is running and was not affected; the quota state is not touched', async () => {
     answer(json(409, active));

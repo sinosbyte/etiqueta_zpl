@@ -136,7 +136,7 @@ export function TablePanel({ el }: { el: DesignElement }) {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
           <div>
             <label style={labelStyle}>{`${t('table.width')} ${m.label}`}</label>
-            <NumberInput key={m.unit} min={m.show(TABLE_MIN_COLUMN_WIDTH)} decimals={m.decimals} step={m.step} value={m.show(c.width)}
+            <NumberInput ariaLabel={`${t('table.width')} ${i + 1} ${m.label}`} key={m.unit} min={m.show(TABLE_MIN_COLUMN_WIDTH)} decimals={m.decimals} step={m.step} value={m.show(c.width)}
               onCommit={v => apply(updateColumn(el, i, { width: Math.max(TABLE_MIN_COLUMN_WIDTH, Math.round(m.read(v))) }))}
             />
           </div>
@@ -167,7 +167,7 @@ export function TablePanel({ el }: { el: DesignElement }) {
 
       <div style={{ marginBottom: 8 }}>
         <label style={labelStyle} title={t('table.totalWidthTitle')}>{`${t('table.totalWidth')} ${m.label}`}</label>
-        <NumberInput key={m.unit} min={m.show(minTableWidth(el))} decimals={m.decimals} step={m.step} value={m.show(total)}
+        <NumberInput ariaLabel={`${t('table.totalWidth')} ${m.label}`} key={m.unit} min={m.show(minTableWidth(el))} decimals={m.decimals} step={m.step} value={m.show(total)}
           onCommit={v => apply(setTableWidth(el, Math.max(minTableWidth(el), Math.round(m.read(v)))))}
         />
         <p style={noteStyle}>{t('table.totalWidthNote')}</p>
@@ -176,27 +176,27 @@ export function TablePanel({ el }: { el: DesignElement }) {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
         <div>
           <label style={labelStyle}>{`${t('table.rowHeight')} ${m.label}`}</label>
-          <NumberInput key={m.unit} min={m.show(TABLE_MIN_ROW_HEIGHT)} max={m.show(TABLE_MAX_ROW_HEIGHT)} decimals={m.decimals} step={m.step}
+          <NumberInput ariaLabel={`${t('table.rowHeight')} ${m.label}`} key={m.unit} min={m.show(TABLE_MIN_ROW_HEIGHT)} max={m.show(TABLE_MAX_ROW_HEIGHT)} decimals={m.decimals} step={m.step}
             value={m.show(Math.round(el.rowHeight ?? TABLE_DEFAULT_ROW_HEIGHT))}
             onCommit={v => apply(rowHeightPatch(m.read(v)))}
           />
         </div>
         <div>
           <label style={labelStyle} title={t('table.rowsTitle')}>{t('table.rows')}</label>
-          <NumberInput min={1} max={TABLE_MAX_CAPACITY} decimals={0} value={capacity}
+          <NumberInput ariaLabel={t('table.rows')} min={1} max={TABLE_MAX_CAPACITY} decimals={0} value={capacity}
             onCommit={v => apply(rowsPerPagePatch(v))}
           />
         </div>
         <div>
           <label style={labelStyle} title={t('table.paddingTitle')}>{`${t('table.padding')} ${m.label}`}</label>
-          <NumberInput key={m.unit} min={0} max={m.show(TABLE_MAX_PADDING)} decimals={m.decimals} step={m.step}
+          <NumberInput ariaLabel={`${t('table.padding')} ${m.label}`} key={m.unit} min={0} max={m.show(TABLE_MAX_PADDING)} decimals={m.decimals} step={m.step}
             value={m.show(Math.round(el.cellPadding ?? TABLE_DEFAULT_PADDING))}
             onCommit={v => apply(cellPaddingPatch(m.read(v)))}
           />
         </div>
         <div>
           <label style={labelStyle}>{t('panel.fontSize')}</label>
-          <NumberInput min={1} max={999} decimals={0} value={Math.round(el.fontSize ?? TABLE_DEFAULT_FONT_SIZE)}
+          <NumberInput ariaLabel={t('panel.fontSize')} min={1} max={999} decimals={0} value={Math.round(el.fontSize ?? TABLE_DEFAULT_FONT_SIZE)}
             onCommit={v => apply(fontSizePatch(v))}
           />
         </div>

@@ -103,6 +103,7 @@ export function SaveDesignModal() {
               <input
                 autoFocus
                 type="text"
+                aria-label={t('save.designName')}
                 value={name}
                 onChange={e => setName(e.target.value)}
                 required

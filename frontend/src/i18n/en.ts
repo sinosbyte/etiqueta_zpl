@@ -92,6 +92,7 @@ export const en = {
   'zoom.reset': 'Reset to 100%',
 
   'code.sync': 'Changes sync automatically',
+  'code.loading': 'Loading the code editor…',
 
   'preview.title': 'Preview',
   'preview.rendering': 'Rendering…',
@@ -396,6 +397,7 @@ export const en = {
   'zpl.unknownError': 'unknown error',
   // Pages: a design can have a second page, printed after the first
   'toolbar.addPage': '+ Page break',
+  'toolbar.addPageShort': '+ Page',
   'toolbar.addPageTitle': 'Add a second page below the first one, with the same label size',
   'toolbar.addPageMax': 'The design already has two pages (the limit of this version)',
   'page.title': 'Page {n}',
