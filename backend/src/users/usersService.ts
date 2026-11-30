@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { asc, eq, sql } from 'drizzle-orm';
 import { getDb } from '../db/database';
-import { companiesTable, refreshTokensTable, usersTable, UserRole } from '../db/schema';
+import { apiTokensTable, companiesTable, designsTable, labelaryHoldsTable, refreshTokensTable, usersTable, UserRole } from '../db/schema';
 import { RequestUser, isAdminRole } from '../auth/account';
 
 /**
@@ -15,7 +15,9 @@ import { RequestUser, isAdminRole } from '../auth/account';
  *    never gives that role.
  *  - Nobody changes their own role or status; a company keeps at least one active administrator, and the platform at
  *    least one active platform_admin; the account the SAP integration logs in with (legacy mode) cannot be disabled.
- *  - Users are never deleted (their designs belong to the company): they are deactivated.
+ *  - Users are deactivated; a deactivated user can then be deleted for good (O7): the designs they created stay in the
+ *    company with no creator, like the tokens they generated. A deactivated client company can be deleted for good by a
+ *    Sinosbyte administrator, typing its name: everything of it goes (users, designs, versions, variants, tokens).
  *  - A new or reset password is generated here, returned once, and must be changed at the first login.
  */
 
@@ -40,6 +42,10 @@ const err = {
   companyNameTaken: () => new UsersError(409, 'Company name already taken'),
   ownCompany: () => new UsersError(409, 'You cannot disable your own company'),
   platformScope: () => new UsersError(403, 'Sinosbyte administrators manage only the administrators of a company'),
+  deleteActive: () => new UsersError(409, 'Deactivate the user before deleting'),
+  selfDelete: () => new UsersError(409, 'You cannot delete your own account'),
+  deleteActiveCompany: () => new UsersError(409, 'Deactivate the company before deleting'),
+  companyNameMismatch: () => new UsersError(400, 'The company name does not match'),
 };
 
 
@@ -241,6 +247,23 @@ export async function resetPassword(actor: RequestUser, id: number): Promise<{ u
   return { user: toSummary(row), temporaryPassword: password };
 }
 
+/**
+ * Deletes a DEACTIVATED user for good (O7). Who may: whoever may deactivate them (same reach as above); never oneself.
+ * The designs they created stay in the company with no creator (only an administrator may delete those afterwards),
+ * the integration tokens they generated stay ("usuário removido"), their sessions and their export reservation go.
+ * The e-mail and the user name become free. A deactivated user does not count for "one active administrator", so no
+ * company or platform is left without one by this.
+ */
+export async function deleteUser(actor: RequestUser, id: number): Promise<void> {
+  await getDb().transaction(async tx => {
+    const target = await reachable(tx, actor, id);
+    if (target.id === actor.userId) throw err.selfDelete();
+    if (target.active) throw err.deleteActive();
+    await tx.delete(labelaryHoldsTable).where(eq(labelaryHoldsTable.userId, target.id));
+    await tx.delete(usersTable).where(eq(usersTable.id, target.id));
+  });
+}
+
 // ---------- companies (Sinosbyte administrators only; the route checks the role) ----------
 
 /** The client companies: the platform company is never listed */
@@ -334,6 +357,28 @@ export async function updateCompany(actor: RequestUser, id: number, changes: Com
   });
 }
 
+
+/**
+ * Deletes a DEACTIVATED client company for good (O7), with everything of it: designs (their versions and test variants
+ * go with them), integration tokens, users (their sessions go with them) and their export reservations. The name typed
+ * by the administrator must be the company's exact name. The platform company is never deleted ("not found"). What the
+ * SAP already captured stays in its own tables; the token of the company stops at once.
+ */
+export async function deleteCompany(actor: RequestUser, id: number, confirmName: string): Promise<void> {
+  await getDb().transaction(async tx => {
+    await tx.execute(sql`SELECT id FROM companies WHERE id = ${id} FOR UPDATE`);
+    const [company] = await tx.select().from(companiesTable).where(eq(companiesTable.id, id));
+    if (!company || company.isPlatform) throw err.companyNotFound();
+    if (company.id === actor.companyId) throw err.ownCompany();
+    if (company.active) throw err.deleteActiveCompany();
+    if (confirmName !== company.name) throw err.companyNameMismatch();
+    await tx.delete(designsTable).where(eq(designsTable.companyId, id));
+    await tx.delete(apiTokensTable).where(eq(apiTokensTable.companyId, id));
+    await tx.execute(sql`DELETE FROM labelary_holds WHERE user_id IN (SELECT id FROM users WHERE company_id = ${id})`);
+    await tx.delete(usersTable).where(eq(usersTable.companyId, id));
+    await tx.delete(companiesTable).where(eq(companiesTable.id, id));
+  });
+}
 
 // ---------- the own e-mail (Minha conta) ----------
 

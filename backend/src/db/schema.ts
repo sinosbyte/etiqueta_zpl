@@ -33,7 +33,8 @@ export const usersTable = pgTable('users', {
 export const designsTable = pgTable('designs', {
   id: serial('id').primaryKey(),
   // Who created it. A user with designs cannot be deleted (0012): users are deactivated, the designs belong to the company
-  userId: integer('user_id').notNull().references(() => usersTable.id, { onDelete: 'restrict' }),
+  // Who created it; NULL once that user is deleted (0015): the design stays in the company
+  userId: integer('user_id').references(() => usersTable.id, { onDelete: 'set null' }),
   // The company that owns it (migration 0011): every user of the company reaches it; user_id is who created it
   companyId: integer('company_id').notNull().references(() => companiesTable.id),
   name: text('name').notNull(),

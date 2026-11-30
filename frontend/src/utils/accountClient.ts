@@ -72,3 +72,10 @@ export const createCompany = (input: { name: string; admin: { username: string; 
 
 export const updateCompany = (id: number, changes: { name?: string; active?: boolean }) =>
   apiFetch<CompanySummary>(`/api/companies/${id}`, json('PATCH', changes));
+
+/** Deletes a deactivated user for good (O7): the designs they created stay in the company */
+export const deleteUser = (id: number) => apiFetch<void>(`/api/users/${id}`, { method: 'DELETE' });
+
+/** Deletes a deactivated company for good, with everything of it; `confirmName` must be its exact name */
+export const deleteCompany = (id: number, confirmName: string) =>
+  apiFetch<void>(`/api/companies/${id}`, json('DELETE', { confirmName }));

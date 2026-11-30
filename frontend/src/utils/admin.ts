@@ -32,6 +32,17 @@ export function lockReason(actor: Me, target: UserSummary): MessageKey | null {
 }
 
 
+/**
+ * Delete is offered only for a deactivated user the actor may manage (O7): deactivating stays the normal, reversible way
+ * to take someone's access away, and deleting is the second, final step.
+ */
+export const canDeleteUser = (actor: Me, target: UserSummary): boolean => !target.active && lockReason(actor, target) === null;
+
+/** A company is deleted only once deactivated, never the actor's own, and only after its exact name is typed */
+export const canDeleteCompany = (actorCompanyId: number, company: { id: number; active: boolean }): boolean =>
+  !company.active && company.id !== actorCompanyId;
+export const companyNameConfirmed = (typed: string, name: string): boolean => typed === name;
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** What is wrong with a new user, or null (the server checks the same and more) */

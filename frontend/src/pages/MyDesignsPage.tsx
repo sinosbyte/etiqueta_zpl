@@ -123,9 +123,10 @@ function DesignCard({ design, onOpen, onDelete, onDuplicate, canDelete, onLoadVe
             {relativeDate(design.updatedAt)}
           </span>
         </div>
-        {design.createdBy && (
+        {/* The creator; a design whose creator was deleted (O7) stays in the company as "by removed user" */}
+        {design.createdBy !== undefined && (
           <div data-testid="design-created-by" style={{ fontSize: 11, color: 'var(--chrome-text-faint)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {t('designs.createdBy', { name: design.createdBy.username })}
+            {design.createdBy ? t('designs.createdBy', { name: design.createdBy.username }) : t('designs.createdByRemoved')}
           </div>
         )}
       </div>

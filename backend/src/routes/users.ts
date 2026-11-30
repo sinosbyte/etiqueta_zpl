@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { loadAccount } from '../auth/account';
 import {
   UsersError, listUsers, createUser, updateUser, resetPassword, listCompanies, createCompany, updateCompany, updateOwnEmail,
+  deleteUser, deleteCompany,
 } from '../users/usersService';
 
 /** Users and companies are managed only from a signed-in session (an integration token is refused before this, too). */
@@ -84,6 +85,16 @@ usersRouter.patch('/:id', async (req: Request, res: Response, next: NextFunction
   try { res.json(await updateUser(req.user!, id.data, p.data)); } catch (e) { fail(e, res, next); }
 });
 
+// Deletes a deactivated user for good (their designs stay in the company)
+usersRouter.delete('/:id', async (req: Request, res: Response, next: NextFunction) => {
+  const id = IdParam.safeParse(req.params.id);
+  if (!id.success) { res.status(400).json({ error: 'Invalid user ID' }); return; }
+  try {
+    await deleteUser(req.user!, id.data);
+    res.status(204).end();
+  } catch (e) { fail(e, res, next); }
+});
+
 usersRouter.post('/:id/reset-password', async (req: Request, res: Response, next: NextFunction) => {
   const id = IdParam.safeParse(req.params.id);
   if (!id.success) { res.status(400).json({ error: 'Invalid user ID' }); return; }
@@ -128,4 +139,18 @@ companiesRouter.patch('/:id', async (req: Request, res: Response, next: NextFunc
   const p = UpdateCompany.safeParse(req.body);
   if (!p.success) { bad(res, p.error); return; }
   try { res.json(await updateCompany(req.user!, id.data, p.data)); } catch (e) { fail(e, res, next); }
+});
+
+// Deletes a deactivated client company for good, with everything of it; the exact name must be typed
+const DeleteCompany = z.object({ confirmName: z.string().max(100) }).strict();
+
+companiesRouter.delete('/:id', async (req: Request, res: Response, next: NextFunction) => {
+  const id = IdParam.safeParse(req.params.id);
+  if (!id.success) { res.status(400).json({ error: 'Invalid company ID' }); return; }
+  const p = DeleteCompany.safeParse(req.body ?? {});
+  if (!p.success) { bad(res, p.error); return; }
+  try {
+    await deleteCompany(req.user!, id.data, p.data.confirmName);
+    res.status(204).end();
+  } catch (e) { fail(e, res, next); }
 });
