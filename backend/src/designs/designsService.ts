@@ -126,7 +126,7 @@ export async function listDesigns(who: Who, page: PageParams, search?: string): 
     createdAt: toIso(r.createdAt),
     updatedAt: toIso(r.updatedAt),
     versionCount: Number(r.versionCount),
-    createdBy: r.createdByName !== null ? { id: r.createdById, username: r.createdByName } : null,
+    createdBy: r.createdById !== null && r.createdByName !== null ? { id: r.createdById, username: r.createdByName } : null,
   }));
   return { items, total, limit: page.limit, offset: page.offset };
 }

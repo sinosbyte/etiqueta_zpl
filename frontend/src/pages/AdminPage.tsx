@@ -6,10 +6,12 @@ import { useAccountStore } from '../store/useAccountStore';
 import { askConfirm } from '../store/useDialogStore';
 import { toast } from '../store/useToastStore';
 import {
-  CompanySummary, Role, UserSummary, createCompany, createUser, listCompanies, listUsers, resetPassword, updateCompany, updateUser,
+  CompanySummary, Role, UserSummary, createCompany, createUser, deleteCompany, deleteUser, listCompanies, listUsers, resetPassword,
+  updateCompany, updateUser,
 } from '../utils/accountClient';
 import {
-  assignableRoles, canManageCompanies, companyNameProblem, isAdmin, lockReason, newUserProblem, roleKey,
+  assignableRoles, canDeleteCompany, canDeleteUser, canManageCompanies, companyNameConfirmed, companyNameProblem, isAdmin, lockReason,
+  newUserProblem, roleKey,
 } from '../utils/admin';
 
 const card: React.CSSProperties = { background: 'var(--chrome-surface)', border: '1px solid var(--chrome-border)', borderRadius: 8, padding: 16 };
@@ -111,6 +113,17 @@ export function UsersPanel({ companyId, setCompanyId }: { companyId?: number; se
     } catch (err) { toast.error(errText(err, t('api.requestFailed'))); await reload(); }
   };
 
+  // Second, final step after deactivating (O7): the designs of the user stay in the company
+  const remove = async (u: UserSummary) => {
+    const ok = await askConfirm({ title: t('admin.deleteUserTitle'), message: t('admin.deleteUserConfirm', { name: u.username }), confirmLabel: t('admin.delete'), danger: true });
+    if (!ok) return;
+    try {
+      await deleteUser(u.id);
+      toast.success(t('admin.deleted', { name: u.username }));
+    } catch (err) { toast.error(errText(err, t('api.requestFailed'))); }
+    await reload();
+  };
+
   const reset = async (u: UserSummary) => {
     const ok = await askConfirm({ title: t('admin.resetTitle'), message: t('admin.resetConfirm', { name: u.username }), confirmLabel: t('admin.reset') });
     if (!ok) return;
@@ -199,6 +212,9 @@ export function UsersPanel({ companyId, setCompanyId }: { companyId?: number; se
                           {u.active
                             ? <button type="button" className="chrome-btn chrome-btn-danger" style={{ fontSize: 12, marginLeft: 6 }} onClick={() => void change(u, { active: false })}>{t('admin.deactivate')}</button>
                             : <button type="button" className="chrome-btn chrome-btn-ghost" style={{ fontSize: 12, marginLeft: 6 }} onClick={() => void change(u, { active: true })}>{t('admin.activate')}</button>}
+                          {canDeleteUser(me, u) && (
+                            <button type="button" className="chrome-btn chrome-btn-danger" style={{ fontSize: 12, marginLeft: 6 }} data-testid={`user-delete-${u.username}`} onClick={() => void remove(u)}>{t('admin.delete')}</button>
+                          )}
                         </>
                       )}
                     </td>
@@ -221,6 +237,7 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
   const [form, setForm] = useState({ name: '', username: '', email: '' });
   const [formError, setFormError] = useState('');
   const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
+  const [deleting, setDeleting] = useState<CompanySummary | null>(null);
 
   const reload = useCallback(async () => {
     try { setCompanies(await listCompanies()); } catch (e) { toast.error(errText(e, t('api.requestFailed'))); }
@@ -257,6 +274,13 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
   return (
     <>
       {shown && <TemporaryPassword username={shown.username} password={shown.password} onClose={() => setShown(null)} />}
+      {deleting && (
+        <DeleteCompanyDialog
+          company={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => { toast.success(t('admin.companyDeleted', { name: deleting.name })); setDeleting(null); void reload(); }}
+        />
+      )}
       <form onSubmit={create} style={{ ...card, display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }} data-testid="new-company">
         <div style={{ flex: 1, minWidth: 180 }}><label style={label}>{t('admin.companyName')}</label>
           <input aria-label={t('admin.companyName')} className="chrome-input" style={{ width: '100%' }} value={form.name} maxLength={100} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
@@ -294,6 +318,9 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
                   {c.id !== me.company.id && (c.active
                     ? <button type="button" className="chrome-btn chrome-btn-danger" style={{ fontSize: 12, marginLeft: 6 }} onClick={() => void change(c, { active: false })}>{t('admin.deactivate')}</button>
                     : <button type="button" className="chrome-btn chrome-btn-ghost" style={{ fontSize: 12, marginLeft: 6 }} onClick={() => void change(c, { active: true })}>{t('admin.activate')}</button>)}
+                  {canDeleteCompany(me.company.id, c) && (
+                    <button type="button" className="chrome-btn chrome-btn-danger" style={{ fontSize: 12, marginLeft: 6 }} data-testid={`company-delete-${c.name}`} onClick={() => setDeleting(c)}>{t('admin.delete')}</button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -301,5 +328,58 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
         </table>
       </div>
     </>
+  );
+}
+
+/**
+ * Deleting a company for good (O7): says what goes with it and asks for its exact name; the button only works once the
+ * name typed matches. The server checks the name again (and that the company is deactivated).
+ */
+function DeleteCompanyDialog({ company, onClose, onDeleted }: { company: CompanySummary; onClose(): void; onDeleted(): void }) {
+  const t = useT();
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const confirmed = companyNameConfirmed(typed, company.name);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!confirmed || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await deleteCompany(company.id, typed);
+      onDeleted();
+    } catch (err) {
+      setError(errText(err, t('api.requestFailed')));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={() => { if (!busy) onClose(); }}>
+      <form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-company-title" onSubmit={submit}
+        onClick={e => e.stopPropagation()} style={{ width: 440, display: 'flex', flexDirection: 'column', gap: 12 }} data-testid="delete-company-dialog">
+        <h2 id="delete-company-title" style={{ fontSize: 14, fontWeight: 600, color: 'var(--status-error)', margin: 0 }}>{t('admin.companyDeleteTitle')}</h2>
+        <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--chrome-text)', margin: 0 }}>
+          {t('admin.companyDeleteIntro', { name: company.name, users: company.userCount, designs: company.designCount })}
+        </p>
+        <label htmlFor="delete-company-name" style={{ fontSize: 12, color: 'var(--chrome-text-muted)' }}>{t('admin.companyDeleteType', { name: company.name })}</label>
+        <input id="delete-company-name" className="chrome-input" autoFocus autoComplete="off" value={typed} maxLength={100}
+          onChange={e => setTyped(e.target.value)} data-testid="delete-company-name" />
+        {error && <div role="alert" style={{ fontSize: 12, color: 'var(--status-error)' }}>{error}</div>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button type="button" className="chrome-btn chrome-btn-ghost" onClick={onClose} disabled={busy}>{t('common.cancel')}</button>
+          <button type="submit" className="chrome-btn chrome-btn-danger" disabled={!confirmed || busy} data-testid="delete-company-confirm">
+            {t('admin.companyDeleteButton')}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
