@@ -1,6 +1,10 @@
 # Zebra Label Designer
 
-A web-based visual designer for Zebra printer labels. Draw labels by dragging elements onto a canvas and inspect or edit the raw ZPL code in a code editor — both views stay in sync at all times. Labels are saved as versioned designs tied to a user account.
+A web-based visual designer for Zebra printer labels (ZPL). Draw a label by placing elements on a canvas, or edit the
+ZPL code directly: both views stay in sync. Labels are saved as versioned designs that belong to a **company**, and an
+SAP system can read them (read-only) with an integration token, replace the `{{VARIABLES}}` with real data and print.
+
+The interface is in Portuguese (default) and English.
 
 ---
 
@@ -8,515 +12,405 @@ A web-based visual designer for Zebra printer labels. Draw labels by dragging el
 
 - [Quick Start](#quick-start)
 - [Features](#features)
-- [Architecture Overview](#architecture-overview)
-- [Element Types](#element-types)
-- [Bidirectional Sync](#bidirectional-sync)
-- [Save & Load](#save--load)
-- [Authentication](#authentication)
-- [Environment Variables](#environment-variables)
-- [API Reference](#api-reference)
-- [Database Schema](#database-schema)
+- [Companies, users and roles](#companies-users-and-roles)
+- [Integration with SAP](#integration-with-sap)
+- [Architecture](#architecture)
+- [Element types](#element-types)
+- [Bidirectional sync](#bidirectional-sync)
+- [Preview, export and the Labelary quota](#preview-export-and-the-labelary-quota)
+- [Authentication and security](#authentication-and-security)
+- [Environment variables](#environment-variables)
+- [API reference](#api-reference)
+- [Database](#database)
 - [Deployment](#deployment)
-- [Running Tests](#running-tests)
-- [Project Structure](#project-structure)
+- [Running tests](#running-tests)
+- [Project structure](#project-structure)
 
 ---
 
 ## Quick Start
 
-**Requirements:** Node.js >= 18, PostgreSQL running locally.
+**Requirements:** Node.js 20 (the Docker image uses `node:20-alpine`) and PostgreSQL 16.
 
 ```bash
-# 1. Install all workspace dependencies from the repo root
-npm install
+# 1. Install the workspace dependencies from the repo root, exactly as locked
+#    (npm ci, not npm install: install rewrites package-lock.json)
+npm ci
 
 # 2. Create a local database
 createdb etiqueta_dev
 
-# 3. Set required environment variables for the backend
-export DATABASE_URL=postgresql://localhost/etiqueta_dev
+# 3. Required environment variables for the backend (or a backend/.env file, which is git-ignored)
+export DATABASE_URL=postgresql://postgres@localhost/etiqueta_dev
 export JWT_SECRET=any-random-secret-string
 
-# 4. Start backend (Terminal 1) — runs on http://localhost:3001
+# 4. Start the backend (terminal 1): http://localhost:3001
 npm run dev:backend
 
-# 5. Start frontend (Terminal 2) — runs on http://localhost:5173
+# 5. Start the frontend (terminal 2): http://localhost:5173
 npm run dev:frontend
 ```
 
-The backend runs migrations automatically on first start — no manual SQL needed.
+The backend applies the database migrations on start; no manual SQL is needed. Open
+[http://localhost:5173](http://localhost:5173) and use **Cadastrar minha empresa** (*Register my company*) to create a
+company and its first administrator.
 
-Open [http://localhost:5173](http://localhost:5173), register an account, and start designing.
-
-### With Docker Compose (dev)
-
-If you have Docker, you can skip installing Node and PostgreSQL locally:
+### With Docker Compose (development)
 
 ```bash
-# Start Postgres + backend + frontend (with hot reload) in one command
-docker compose up
-
-# Stop everything (add -v to also delete the database volume)
-docker compose down
+docker compose up          # PostgreSQL + backend + frontend, with hot reload
+docker compose down        # stop (add -v to also delete the database volume)
 ```
-
-Source is mounted into the containers, so edits hot-reload. The frontend is on
-[http://localhost:5173](http://localhost:5173) and the backend on
-[http://localhost:3001](http://localhost:3001).
 
 ---
 
 ## Features
 
-### Canvas Designer
+### Editor
 
-- **Drag elements from the sidebar** onto the canvas: Text, Barcode 128, Interleaved 2 of 5, QR Code, Box (rectangle), Line, Image / logo
-- **Select and move** elements by dragging them
-- **Resize** any element with 8 directional handles (n, s, e, w, ne, nw, se, sw)
-- **Type exact values** in the Properties Panel and label size fields (mm, comma or dot as decimal separator): applied on Enter or when leaving the field; ↑/↓ step 0.1 mm (Shift: 1 mm); Esc discards
-- **Multi-select** with Shift+click; alignment tools appear in the toolbar when ≥2 elements are selected, and **distribute** (equal gaps, horizontally or vertically; the outer elements stay) when ≥3 are selected
-- **Duplicate** a selected element with `Ctrl+D` or the button in the Properties Panel (16-dot offset)
-- **Z-order controls** — bring forward / backward / to front / to back in the Properties Panel
-- **Delete** a selected element with the `Delete` key or the button in the Properties Panel
-- **Snap to elements (magnetic)**, on by default (magnet button in the toolbar): while dragging or resizing, the edges and centre of the element (or of the whole selection) snap to the edges and centres of the other elements and of the label, and pink guide lines show what lines up
-- **Equal spacing** (with the magnet on): while dragging, the element also snaps to the same gap as two other elements in the same row or column (e.g. label → value, or between lines of text); pink markers show the matching gaps with their size in mm
-- **Snap to grid** toggle in the toolbar, with the grid step next to it (0.5, 1, 2 or 5 mm): elements snap to the grid while dragging and resizing when no element is close enough to snap to
-- Hold **Alt** while dragging or resizing to place freely; the snapping settings are remembered in the browser
-- **Arrow keys** move the selection 1 dot; **Shift + arrow** one grid step
-- **Dot-grid background** at the grid step, scaling with zoom (fewer dots when they would be too dense)
-- **Undo / Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`) — 100-step history tracking elements and label dimensions
+- **Elements:** Text, Code 128, Interleaved 2 of 5, QR Code, Data Matrix, Box, Line, Table and Image/logo (any picture
+  becomes a black and white `^GFA` graphic).
+- **Move and resize** (8 handles), multi-select (Shift/Ctrl), align and distribute, duplicate, layer order,
+  **undo/redo** (100 steps; opening a design or template starts a new history).
+- **Magnet:** edges and centres snap to other elements and to the label, with equal-spacing guides; optional
+  **snap to grid** (0.5, 1, 2 or 5 mm) and a separate **Show grid** switch. Hold **Alt** to place freely; arrow keys
+  move 1 dot, Shift + arrow one grid step. The position (X/Y) is shown while dragging.
+- **Units:** values are typed in **mm** (comma or dot) or **dots**, switchable in the toolbar. The app works at
+  **8 dots/mm (203 dpi)**; internally everything is in whole dots.
+- **Zoom:** 100% = 0.7 screen pixels per dot; from 10% to about 857%, in steps of 25%.
+- **Text is drawn where the printer prints it** (font 0 widths measured from real renders), Code 128 at its printed
+  size, QR Code and Data Matrix at their printed size (module count × magnification / module size).
+- **Panels:** properties of the selected element, **variables of the design** (with nothing selected) and **layers**.
+- **Warnings:** element outside the label, barcode with a `{{VARIABLE}}` that may overlap others, a variable with the
+  name of a table cell, and **SAP compatibility** when saving (lines over 255 characters, malformed `{{` `}}`).
+- **New label** starts a blank label of the same size without touching the design that was open.
+- **Tabs:** Design, Side by side and Code (the Monaco editor, loaded from the app itself only when the tab is opened).
 
-**Text is drawn where the printer prints it** (`frontend/src/utils/zplText.ts`):
+### Dynamic variables
 
-- Font 0 uses the printer's own character widths, measured from Labelary renders: each character is placed at its printed position (within about 1 dot), with Roboto Condensed Bold glyphs sized to the printed cap height. Other fonts are approximated with the browser font
-- `^FO` text starts at the top of the character cell (baseline at 75% of the font height); `^FT` is the baseline (of the last line, in a `^FB` block)
-- Text outside a `^FB` block is as big as the printed text: resizing it (handles or W/H) changes the `^A` height and width
-- **Align in a fixed width** (Properties Panel, text) turns the text into a `^FB` block: alignment (left / center / right / justified) and max lines; the block width is the element width
-- **Corners** (Properties Panel, box) sets the `^GB` corner rounding, from square (0) to Rounded 8
-- `^FB` blocks wrap like the printer (at spaces, `\&` forces a break, long words split between characters). Text that needs more lines than the block allows is overprinted on the last line, as the printer does, and the block gets a dashed red outline
-- **Orientation** (Properties Panel, text) turns the text (`^A0R` 90°, `^A0I` 180°, `^A0B` 270°); `^FO` stays the top-left of the turned text. Rotated text has no `^FB` block
-- **Reverse print** (Properties Panel: text, box, line, Code 128, image) sets `^FR`: where the field overlaps black it prints white, e.g. a white title on a black bar. The canvas draws it the same way
-- **Solid fill** (Properties Panel, box) draws a black box. A box thinner than its border prints as thick as the border, as on the printer (`^GB180,0,50` is a bar 180 × 50)
+Any text or code value may contain `{{NAME}}` placeholders (`[A-Za-z0-9_]`), alone or mixed with fixed text
+(`QTY: {{QTD}} {{UN}}`). The ZPL keeps the placeholders; the SAP replaces them when printing. **Show sample values**
+draws the test values on the canvas instead.
 
-**Code 128 is drawn at its printed size** (`frontend/src/utils/code128.ts`):
+### Multiple labels: pages and tables
 
-- The width is the bar width (`^BY`) times the symbol length, so resizing it (handles or W) changes the `^BY` bar width in whole dots
-- **Print digits below bars** (Properties Panel) sets the interpretation line (`^BCN,h,Y` / `N`). The digits are drawn outside the box, below the bars (left of them when rotated 90°), where the printer adds them
-- **Orientation** (Properties Panel) turns the barcode (`^BCR`, `^BCI`, `^BCB`); `^FO` stays the top-left of the bars
-- A decimal bar width is rounded like the printer does (`^BY2.5` prints as `^BY3`)
-- A start code at the beginning of the data (`>:` subset B, `>;` subset C, `>9` subset A) is kept and drawn; without one the printer uses subset B. Data with other invocation codes (`>` inside the value) stays as raw ZPL
-- With `{{variables}}` the length is only known when printing: the canvas assumes 12 characters, and **Show sample values** shows the real size
+- **+ Page break** adds a second page: page 1 prints once (**only first**), page 2 **repeats** for the remaining
+  records. Elements can be moved or copied between pages.
+- A **Table** element has columns bound to fields; its cells become `{{FIELD}}` (one record per label) or
+  `{{FIELD_1}}…{{FIELD_n}}` (n records per label).
+- **Test data** (panel under the canvas): values of the variables, records of the tables (typed or pasted from a
+  spreadsheet), columns that change per label, and named **test variants** saved per design. The preview shows every
+  label that would print and exports them all to one PDF.
 
-**Images / logos** (`frontend/src/utils/graphic.ts`):
+### Designs, templates and help
 
-- **Image / logo** (sidebar) opens a picture (PNG, JPG, SVG…) and turns it into a black and white `^GFA` graphic with ZPL compression, at most half the label wide
-- Resizing it (handles or W/H) keeps its proportions and redraws it from the picture; **Black threshold** sets how dark a pixel must be to print black; **Replace picture…** swaps the picture
-- `^GFA` graphics in pasted ZPL are drawn on the canvas and kept exactly; after reopening a saved label the original picture is gone, so resizing scales the dots
-
-### Dynamic Variables
-
-Text, Barcode 128, and QR Code elements can be marked **dynamic** in the Properties Panel. A dynamic element stores a **variable name** (restricted to `[A-Za-z0-9_]`) instead of a fixed value and emits a `{{variableName}}` placeholder into the ZPL `^FD` field.
-
-- The canvas shows the literal `{{variableName}}`; dynamic barcodes/QR codes render a dashed placeholder box
-- Parsing ZPL that contains a `{{name}}` field marks the element dynamic — full round-trip
-- Variables can also be mixed with fixed text by typing them in the element's Value, e.g. `CONTÉM: {{QTD}} PEÇAS`. The element stays a regular (non-dynamic) element; the canvas tints each `{{name}}` and the Properties Panel lists the variables found
-- When **Preview** or **Export** runs on a label with variables (whole-field or mixed with text), a **Sample values** dialog collects an example value per variable and substitutes them before sending to Labelary. The values typed are offered again on the next Preview/Export
-- **Show sample values** (above the canvas) draws the sample values in place of the `{{variables}}` — text, barcodes and QR codes — so the layout can be checked with real lengths. Values are still tinted; the ZPL keeps the `{{variables}}`
-
-### ZPL Code Editor
-
-- Monaco-based editor (same engine as VS Code) showing the live ZPL output
-- **Edits sync back to the canvas** automatically after a 600ms pause in typing
-- **Invalid ZPL** shows a red error banner above the editor without crashing the canvas
-- Unknown ZPL commands are ignored gracefully
-
-### Zoom Controls
-
-| Action | Result |
-|---|---|
-| `−` button | Zoom out by 25% |
-| `+` button | Zoom in by 25% |
-| Click percentage | Reset to 100% (default) |
-
-Zoom range: 25% – 300%. The displayed percentage uses 2× as the baseline (zoom value 2.0 = 100%).
-
-### Label Dimensions
-
-Set label **width** and **height** in mm via the toolbar. Internally converted to ZPL dots at 8.03 dots/mm (203 DPI). Changing dimensions immediately regenerates the ZPL.
-
-### Labelary Preview & Export
-
-`POST /api/preview` proxies the label to the [Labelary public API](http://labelary.com/service.html) and returns a PNG render. `POST /api/export` returns downloadable output in PNG, PDF, EPL, or ZPL. Preview is cached — if the ZPL hasn't changed since the last preview, no new request is made.
-
-### My Designs page
-
-- Card grid showing all saved designs
-- **Search bar** — filter designs by name in real time
-- **Inline rename** — click a design name to edit it in place
-- Expandable version list per card (lazy-loaded)
-- "Open latest" shortcut and per-version load buttons
-- Delete (prompts confirmation, cascades to all versions)
+- **My designs:** server-side search over all designs of the company, who created each one, versions, rename,
+  **Duplicate**, delete (only the creator or an administrator), open a version.
+- **Templates:** ready-made labels shared by all companies (by category, with thumbnails); a Sinosbyte administrator
+  edits them in the platform console.
+- **How it works?** page and a 5-step tutorial on the first sign-in.
+- Each screen has its own address (`/`, `/designs`, `/templates`, `/integration`, `/admin`, `/account`, `/help`,
+  `/plataforma`, `/cadastro`): back/forward and reload work.
 
 ---
 
-## Architecture Overview
+## Companies, users and roles
 
-```
-etiqueta_zpl/
-├── frontend/          React 18 + Vite + TypeScript + Tailwind + Zustand
-└── backend/           Node.js + Express + TypeScript + Drizzle ORM + PostgreSQL
-```
+One system serves every client. Each client is a **company**; designs belong to the company (every user of the company
+sees and edits them) and nothing is visible to other companies.
 
-**Monorepo** using npm workspaces. `npm install` at the root installs both packages.
-
-**Core principle:** the backend owns all ZPL logic. The frontend never constructs or parses ZPL strings directly — it sends design state to the backend and receives ZPL back.
-
-```
-Canvas change
-  → POST /api/generate-zpl  (debounced 200ms, previous request cancelled via AbortController)
-  → ZPL string written to Monaco editor
-
-Monaco edit (600ms pause)
-  → POST /api/parse-zpl     (previous request cancelled via AbortController)
-  → elements[] written back to canvas
-```
-
-### Key files
-
-| File | Purpose |
+| Role | Can |
 |---|---|
-| `backend/src/zpl/generator.ts` | `elements[] + dims → ZPL string` |
-| `backend/src/zpl/parser.ts` | `ZPL string → elements[] + dims` |
-| `backend/src/db/schema.ts` | Drizzle table definitions |
-| `backend/src/db/database.ts` | Drizzle client singleton, migrations on startup |
-| `frontend/src/store/useDesignerStore.ts` | All designer state (elements, ZPL, zoom, sync logic) |
-| `frontend/src/store/useAuthStore.ts` | JWT token + refresh logic |
-| `frontend/src/store/useDesignsStore.ts` | Active design / version tracking |
+| `member` (*Usuário*) | Create and edit the company's designs; delete only the designs they created |
+| `company_admin` (*Administrador da empresa*) | All of the above, delete any design of the company, manage the users of the company, generate the SAP integration token |
+| `platform_admin` (*Administrador Sinosbyte*) | Works in a hidden platform company and the console `/plataforma`: companies, the administrators of each company, the other Sinosbyte administrators and the templates. Has no designs and no tokens |
 
-### Tech stack
+- A company is created by **self-service sign-up** (`/cadastro`: company, user, e-mail, password; the person becomes
+  its administrator) or by a Sinosbyte administrator. Sign-in is by **user name or e-mail**; an e-mail belongs to one
+  account only.
+- New users get a **temporary password**, shown once, which must be changed at the first sign-in.
+- Nobody changes their own role or status; a company always keeps an active administrator, and the platform an active
+  Sinosbyte administrator.
+- Deactivating takes access away at once (also from sessions in use) and can be undone. A **deactivated** user can then
+  be **deleted for good**: the designs they created stay in the company ("by removed user"). A deactivated company can
+  be deleted for good by a Sinosbyte administrator, typing its exact name: its users, designs and tokens go with it.
+
+---
+
+## Integration with SAP
+
+The SAP side (ABAP) is not in this repository. What the web side offers:
+
+- An administrator of the company generates an **integration token** (`zpd_…`) on the *Integração SAP* screen. It is
+  shown only once; only a keyed hash (HMAC-SHA256 with a key derived from `JWT_SECRET`) is stored, so changing
+  `JWT_SECRET` invalidates every token.
+- The token belongs to the **company** (it keeps working if the person who generated it leaves) and is **read-only**:
+  it may only `GET /api/designs*` and `GET /api/templates*`; anything else answers 403.
+- It is sent as `Authorization: Bearer zpd_…` or as the **password of an HTTP Basic header**, which is how an SAP HTTP
+  destination (SM59, type G) sends it. The user name of the Basic header is ignored.
+- The SAP captures the ZPL of each design version (lines of at most 255 characters; logos are wrapped at 200) and
+  prints it later from its own tables, without calling the web.
+
+---
+
+## Architecture
+
+```
+Browser (React)  ──HTTP──►  Backend (Node/Express)  ──►  PostgreSQL
+                               │   ZPL generation/parsing, auth, designs, templates, users, quota
+                               └──HTTPS──►  Labelary (public rendering service, preview and export)
+
+SAP (ABAP)  ──HTTP──►  Backend   (GET /api/designs… with the integration token, at capture time only)
+```
+
+- **The backend owns all ZPL logic** (`backend/src/zpl/generator.ts`, `parser.ts`): the frontend sends the design state
+  and receives ZPL back, and the other way round.
+- **Monorepo** with npm workspaces (`frontend`, `backend`). In production the Express server also serves the built
+  frontend: one Docker image.
 
 | Layer | Libraries |
 |---|---|
-| Frontend | React 18, Vite 5, TypeScript 5.3, Tailwind CSS 3, Zustand |
-| Drag-and-drop | `@dnd-kit/core`, `@dnd-kit/utilities` |
-| Code editor | `@monaco-editor/react` |
-| Barcode / QR | `jsbarcode`, `qrcode` |
-| Backend | Express 4, TypeScript, Drizzle ORM, `pg` |
-| Auth | `bcryptjs`, `jsonwebtoken` |
-| Validation | Zod |
-| DB migrations | `drizzle-kit` |
-| Tests | Jest + ts-jest |
+| Frontend | React 18, Vite 5, TypeScript, Tailwind CSS 3, Zustand (+ zundo for undo), `@dnd-kit`, Monaco Editor, `jsbarcode`, `qrcode`, `bwip-js` (Data Matrix, loaded on demand); own i18n (`frontend/src/i18n`) |
+| Backend | Express 4, TypeScript, Drizzle ORM + `pg`, Zod, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`, helmet, pino |
+| Database | PostgreSQL 16, hand-written SQL migrations in `backend/drizzle/` |
+| Tests | Jest + ts-jest (backend and frontend) |
 
 ---
 
-## Element Types
+## Element types
 
-All positions and sizes are stored in **ZPL dots** (203 DPI → 8.03 dots/mm). The Properties Panel displays and accepts values in **mm**.
+All positions and sizes are stored in **dots** (8 dots/mm).
 
-| Type | Default size (dots) | ZPL command |
-|---|---|---|
-| `text` | 200 × 40 | `^FO{x},{y}^A{font}{N\|R\|I\|B},{size},{size}^FD{value}^FS` |
-| `barcode128` | 268 × 100 | `^FO{x},{y}^BY{module}^BC{N\|R\|I\|B},{height},{Y\|N},N,N^FD{start}{value}^FS` |
-| `qrcode` | 100 × 100 | `^FO{x},{y}^BQN,2,{mag}^FDMA,{value}^FS` |
-| `rect` | 200 × 100 | `^FO{x},{y}^GB{w},{h},8^FS` |
-| `line` | 200 × 8 | `^FO{x},{y}^GB{w},{h},3^FS` |
-| `image` | from the picture | `^FO{x},{y}^GFA,{bytes},{bytes},{bytes per row},{data}^FS` |
+| Type | ZPL |
+|---|---|
+| `text` | `^FO`/`^FT` + `^A` (font, orientation, height, width), optional `^FB` block, `^FR`; text written by ZebraDesigner as `^FH\^CI28 … ^FS^CI27` is read as editable text |
+| `barcode128` | `^BY` + `^BC` (orientation, height, interpretation line; "Automatic" mode `^BC…,A`) |
+| `barcodeI2of5` | `^BY` + `^B2` |
+| `qrcode` | `^BQN,2,<magnification 1–10>` + `^FD<error correction L/M/Q/H>A,…` |
+| `datamatrix` | `^BXN,<module 1–20>,200[,cols,rows]` (ECC 200, square) |
+| `rect` / `line` | `^GB` (border, rounding, solid fill) |
+| `image` | `^GFA` (wrapped at 200 characters per line) |
+| `table` | `^GB` borders + one `^FB` field per cell |
+| `raw` | Any ZPL the editor does not represent: kept and emitted exactly as it was, not drawn |
 
-Any element can add `^FR` (reverse print) before its data.
-
----
-
-## Bidirectional Sync
-
-### Canvas → Code
-
-Any canvas change triggers `POST /api/generate-zpl` (debounced 200ms). The previous in-flight request is cancelled via `AbortController` before a new one fires, preventing stale responses from corrupting the editor.
-
-### Code → Canvas
-
-Every keystroke calls `onCodeChange`. After a **600ms pause**, it calls `POST /api/parse-zpl`. Same `AbortController` pattern — rapid typing cancels previous requests. Recognized elements replace the canvas state; unknown commands are ignored.
-
-### Infinite-loop prevention
-
-The store maintains a `lastCanvasZpl` sentinel. When the editor receives a value just generated by the canvas, `onCodeChange` returns immediately without triggering a re-parse.
+Any element may add `^FR` (reverse print).
 
 ---
 
-## Save & Load
+## Bidirectional sync
 
-Designs are stored per user in a three-level hierarchy: **user → design → versions**.
-
-| Save mode | When | What happens |
-|---|---|---|
-| New design | First save, or user chooses "New design" | Creates a design record + version 1 |
-| New version | User chooses "New version" | Appends the next incremented version |
-| Overwrite | User chooses "Overwrite v{N}" | Replaces the current version's content in-place |
-
-Design names are unique per user. Designs can be renamed inline from the My Designs page.
+- **Canvas → code:** every change calls `POST /api/generate-zpl` (200 ms debounce; the previous request is cancelled).
+- **Code → canvas:** 600 ms after the last key, `POST /api/parse-zpl`; unknown commands become `raw` elements. A design
+  with two pages or a table is generated only from the canvas (the Code tab is read-only for it).
+- A sentinel (`lastCanvasZpl`) stops the two directions from triggering each other.
 
 ---
 
-## Authentication
+## Preview, export and the Labelary quota
 
-The app uses a **dual-token scheme**:
+The preview and the PNG/PDF/EPL exports are rendered by the public [Labelary](http://labelary.com/service.html)
+service, called **from the backend** (`POST /api/preview`, `POST /api/export`). The ZPL leaves the server to do it.
 
-- **Access token** — short-lived JWT (60 minutes), stored in `localStorage`. Sent as `Authorization: Bearer <token>` on every API request.
-- **Refresh token** — long-lived opaque token (30 days), stored as a SHA-256 hash in the database. Delivered and rotated via an `httpOnly` cookie scoped to `/api/auth`. Single-use — each refresh issues a new token and invalidates the old one.
+Every user shares the server's address at Labelary, whose free plan allows 3 requests a second and 5,000 a day, so the
+server keeps its own limits:
 
-### Flow
+- a global queue (2 requests a second, 2 at a time), previews before mass exports, and users served in turn;
+- a **daily quota** counted in the database over any 24 hours (4,000 by default), so a restart does not reset it;
+- a mass export (PDF of all labels) first **reserves** the renders it needs, so it either has room to finish or does
+  not start;
+- a `429` from Labelary pauses everyone for its `Retry-After`; a long one blocks until then.
 
-1. Login → server returns `{ token }` (access token) + sets `zpl_refresh` httpOnly cookie
-2. On page load, if no valid access token is found in localStorage, the client silently calls `POST /api/auth/refresh` using the cookie
-3. On any 401 response, the client retries once with a silent refresh; if that also fails, it logs out
-4. Logout calls `POST /api/auth/logout` to revoke the refresh token server-side, then clears localStorage
-
-### Security notes
-
-- Passwords are hashed with bcrypt (cost factor 10)
-- JWT is signed with `JWT_SECRET` — **keep this value secret and never commit it**
-- The server refuses to start if `JWT_SECRET` or `DATABASE_URL` are not set
-- CORS is restricted to `FRONTEND_URL`
-- All `/api/designs` and ZPL proxy routes require a valid JWT
+`GET /api/labelary/status` says whether the preview is available, low or blocked, and until when.
 
 ---
 
-## Environment Variables
+## Authentication and security
+
+- **Access token:** JWT, 60 minutes, in `localStorage`, sent as `Authorization: Bearer`.
+- **Refresh token:** opaque, 30 days, single use (rotated on every refresh), stored as a SHA-256 hash, in the
+  `httpOnly` cookie `zpl_refresh` (path `/api/auth`, `SameSite=lax`). A request with a cookie that changes something
+  must come from the app's own origin (CSRF check).
+- The user's role, company and status are read from the database **on every request** (the JWT carries only the id):
+  deactivating someone or their company takes effect at once.
+- Passwords: bcrypt (cost 10), 8 to 72 characters.
+- Rate limits (per IP unless said otherwise): sign-in 10 failures / 15 min per IP and user (100 per IP), self-service
+  sign-up 10 / hour, refresh 60 / 15 min, password change 20 / 15 min, ZPL and preview routes 60 / min, designs and
+  templates 300 / min, users, companies and tokens 60 / min.
+- Logs (pino) redact the `authorization`, `cookie` and `set-cookie` headers.
+- The server does not start without `DATABASE_URL` and `JWT_SECRET`.
+
+---
+
+## Environment variables
 
 ### Backend
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `DATABASE_URL` | **Yes** | — | PostgreSQL connection string. Example: `postgresql://user:pass@localhost:5432/etiqueta_dev` |
-| `JWT_SECRET` | **Yes** | — | Secret for signing JWTs. Generate with `openssl rand -hex 32` |
-| `PORT` | No | `3001` | Port for the Express server |
-| `FRONTEND_URL` | No | `http://localhost:5173` | Allowed CORS origin. In production set to `http://<server-ip>:3001` |
-| `NODE_ENV` | No | `development` | Set to `production` in the Docker image |
+| `DATABASE_URL` | **Yes** | — | PostgreSQL connection string |
+| `JWT_SECRET` | **Yes** | — | Signs the JWTs and keys the integration token hashes. Generate with `openssl rand -hex 32`; never commit it |
+| `PORT` | No | `3001` | Port of the Express server |
+| `FRONTEND_URL` | No | `http://localhost:5173` | Allowed origin (CORS and the CSRF check). In production, the address users open |
+| `NODE_ENV` | No | `development` | `production` in the Docker image (serves the built frontend) |
+| `LABELARY_BASE_URL` | No | the public API (8 dpmm) | Labelary endpoint |
+| `LABELARY_TIMEOUT_MS` | No | `10000` | Timeout of a request to Labelary |
+| `LABELARY_RATE_PER_SECOND` / `LABELARY_CONCURRENCY` | No | `2` / `2` | Pace of the global queue |
+| `LABELARY_QUEUE_MAX_WAIT_MS` | No | `30000` | Longest wait in the queue before "busy" |
+| `LABELARY_MAX_QUEUED_PER_USER` / `LABELARY_MAX_QUEUED` | No | `100` / `1000` | Queue size per user and in total |
+| `LABELARY_DAILY_LIMIT` | No | `4000` | Requests in any 24 hours, all users (1 to 5,000; a wrong value stops the server with a message) |
+| `LABELARY_LOW_THRESHOLD` | No | 10% of the limit | At or below this the state is "low" |
 
 ---
 
-## API Reference
+## API reference
 
-### Public endpoints
+All routes answer JSON; errors are `{ "error": "<message in English>" }` (the frontend translates the known ones).
 
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/health` | Health check. Returns `{ ok: true, db: "up" }` or 503 |
-| `POST` | `/api/auth/register` | Register. Body: `{ username, password }`. Returns 201 or 409. Limit: 10 requests / 15 min / IP |
-| `POST` | `/api/auth/login` | Login. Body: `{ username, password }`. Returns `{ token }`, sets refresh cookie. Limit: 10 **failed** logins / 15 min / IP (successful logins are not counted), then 429 |
-| `POST` | `/api/auth/refresh` | Rotate refresh token. Returns `{ token }` or 401. Reads `zpl_refresh` cookie |
-| `POST` | `/api/auth/logout` | Revoke refresh token. Clears cookie. Returns 204 |
-
-### Protected endpoints (require `Authorization: Bearer <token>`)
+### Public
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/api/generate-zpl` | Generate ZPL from elements. Returns `{ zpl }` |
-| `POST` | `/api/parse-zpl` | Parse ZPL to elements. Returns `{ elements, labelWidth, labelHeight, unknownCommands }` |
-| `POST` | `/api/preview` | Proxy to Labelary. Returns PNG binary |
-| `POST` | `/api/export` | Export label. Body includes `format: png\|pdf\|epl\|zpl` |
-| `GET` | `/api/designs` | List designs (paginated). Query: `?limit=&offset=` |
-| `POST` | `/api/designs` | Create new design + version 1 |
-| `GET` | `/api/designs/:id` | Get design with version. Add `?version=N` for a specific version |
-| `PATCH` | `/api/designs/:id` | Rename design. Body: `{ name }`. Returns 409 if name taken |
-| `DELETE` | `/api/designs/:id` | Delete design and all versions |
-| `GET` | `/api/designs/:id/versions` | List all versions (summary) |
-| `POST` | `/api/designs/:id/versions` | Create a new version |
-| `GET` | `/api/designs/:id/versions/:vn` | Get a specific version (full detail with ZPL) |
-| `PUT` | `/api/designs/:id/versions/:vn` | Overwrite a specific version |
-| `GET` | `/api/tokens` | List the caller's integration tokens (name, prefix, dates; never the token). Signed-in session only |
-| `POST` | `/api/tokens` | Create an integration token. Body: `{ name, expiresInDays? }`. The response is the only time the token is shown |
-| `DELETE` | `/api/tokens/:id` | Revoke one of the caller's tokens |
+| `GET` | `/health` | `{ ok: true, db: "up" }` or 503 |
+| `POST` | `/api/auth/signup` | Self-service sign-up: `{ companyName, username, email, password }` → 201 with a session. 409 if the company name, user name or e-mail is taken |
+| `POST` | `/api/auth/login` | `{ username, password }` (user name **or** e-mail) → `{ token, mustChangePassword }` + refresh cookie. 403 `Account disabled` |
+| `POST` | `/api/auth/refresh` | Rotates the refresh cookie → `{ token }` |
+| `POST` | `/api/auth/logout` | Revokes the refresh token → 204 |
+| `POST` | `/api/auth/register` | Closed: 403 `Sign-up is closed` (use `/signup`) |
 
-**Integration tokens** (`zpd_…`) are personal, read-only credentials for other systems such as the SAP: sent as `Authorization: Bearer zpd_…` or as the password of an HTTP Basic header, they can only `GET /api/designs*` and `GET /api/templates*`; anything else returns 403, and they never grant owner permissions. Only a keyed hash (HMAC-SHA256 with a key derived from `JWT_SECRET`) is stored; changing `JWT_SECRET` invalidates the tokens.
+### Signed in (`Authorization: Bearer <JWT>`)
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/auth/change-password` | `{ currentPassword, newPassword }` |
+| `GET` / `PATCH` | `/api/me` | Who am I (role, company, password to change) / change the own e-mail with the current password |
+| `POST` | `/api/generate-zpl` | Elements → `{ zpl }` |
+| `POST` | `/api/parse-zpl` | ZPL → elements and label size |
+| `POST` | `/api/expand-zpl` | Design + values + records → every label that would print (≤ 500 records) |
+| `POST` | `/api/preview` | PNG render (Labelary) |
+| `POST` | `/api/export` | `format: png \| pdf \| epl \| zpl` |
+| `GET` | `/api/labelary/status` | Quota state: `ok \| low \| blocked` |
+| `POST` / `DELETE` | `/api/labelary/holds[/:id]` | Reserve / give back renders for a mass export |
+| `GET` | `/api/designs` | Designs of the company. Query `limit`, `offset`, `search` (name, any case); each item says `createdBy` |
+| `POST` | `/api/designs` | New design + version 1 |
+| `GET` / `PATCH` / `DELETE` | `/api/designs/:id` | Get (optionally `?version=N`) / rename / delete (creator or administrator) |
+| `GET` / `POST` | `/api/designs/:id/versions` | List / add a version |
+| `GET` / `PUT` | `/api/designs/:id/versions/:vn` | Get / overwrite a version |
+| `GET` / `POST` | `/api/designs/:id/variants` | Test variants of a design (≤ 50) |
+| `GET` / `PATCH` / `DELETE` | `/api/designs/:id/variants/:variantId` | One test variant |
+| `GET` | `/api/templates[/:id]` | Templates (any signed-in user) |
+| `POST` / `PATCH` / `DELETE` | `/api/templates[/:id]` | Sinosbyte administrators only |
+| `GET` / `POST` / `PATCH` | `/api/users[/:id]` | Users of a company: company administrators (own company) and Sinosbyte administrators (only the administrators of a company) |
+| `DELETE` | `/api/users/:id` | Delete a **deactivated** user for good |
+| `POST` | `/api/users/:id/reset-password` | New temporary password, shown once |
+| `GET` / `POST` / `PATCH` | `/api/companies[/:id]` | Companies: Sinosbyte administrators only |
+| `DELETE` | `/api/companies/:id` | Delete a **deactivated** company for good; body `{ "confirmName": "<exact name>" }` |
+| `GET` / `POST` | `/api/tokens` | Integration tokens of the company (company administrators); the token itself is returned only on creation |
+| `DELETE` | `/api/tokens/:id` | Revoke (it stays in the list) |
+| `DELETE` | `/api/tokens/:id/permanent` | Delete |
+
+With an **integration token** only `GET /api/designs*` and `GET /api/templates*` work.
 
 ---
 
-## Database Schema
+## Database
 
-Four tables, managed by Drizzle migrations (run automatically on startup).
+Tables (Drizzle schema in `backend/src/db/schema.ts`):
 
-```
-users
-  id            serial PK
-  username      text UNIQUE NOT NULL
-  password_hash text NOT NULL
-  created_at    timestamp DEFAULT now()
+| Table | Holds |
+|---|---|
+| `companies` | Companies (`is_platform` marks the hidden platform company) |
+| `users` | Users: company, role, e-mail (unique, any case), active, password to change |
+| `designs` | Designs of a company (name unique in the company); `user_id` = creator, NULL once deleted |
+| `design_versions` | Versions: ZPL, elements (jsonb), size, sample values, pages and test records |
+| `design_test_variants` | Named sets of test data per design |
+| `templates` | Ready-made templates (shared), with category |
+| `api_tokens` | Integration tokens (hash only), of a company |
+| `refresh_tokens` | Sessions (hash only) |
+| `labelary_requests`, `labelary_block`, `labelary_holds` | The Labelary quota: requests sent, a block asked by Labelary, export reservations |
 
-designs
-  id         serial PK
-  user_id    integer FK → users.id ON DELETE CASCADE
-  name       text NOT NULL
-  created_at timestamp DEFAULT now()
-  updated_at timestamp DEFAULT now()
-  UNIQUE(user_id, name)
-  INDEX idx_designs_user_id (user_id)
-
-design_versions
-  id             serial PK
-  design_id      integer FK → designs.id ON DELETE CASCADE
-  version_number integer NOT NULL
-  zpl            text NOT NULL
-  elements_json  jsonb NOT NULL    ← stored as jsonb for server-side validation
-  label_width    integer NOT NULL
-  label_height   integer NOT NULL
-  created_at     timestamp DEFAULT now()
-  UNIQUE(design_id, version_number)
-
-refresh_tokens
-  id         serial PK
-  user_id    integer FK → users.id ON DELETE CASCADE
-  token_hash text UNIQUE NOT NULL   ← SHA-256 hex of the raw token
-  expires_at timestamp NOT NULL
-  created_at timestamp DEFAULT now()
-```
-
-### Generating a new migration
-
-If you change `backend/src/db/schema.ts`:
-
-```bash
-DATABASE_URL=postgresql://localhost/etiqueta_dev npm run db:generate --workspace=backend
-```
-
-The generated SQL file is committed to `backend/drizzle/` and applied automatically on the next server start.
+**Migrations** are hand-written SQL files in `backend/drizzle/` (`0000` to `0015`), listed in
+`backend/drizzle/meta/_journal.json` and applied when the server starts. Each one that changes existing data says how
+to undo it in its header. To add one: write `00NN_<name>.sql`, add it to the journal, and test it against a copy of
+real data (see the `*.migration.test.ts` files).
 
 ---
 
 ## Deployment
 
-The app ships as a single Docker image. The Express server serves the compiled React frontend as static files — no separate web server needed.
+One Docker image: the Express server serves the API and the built frontend.
 
-### CI/CD
-
-Every merge to `master` triggers a GitHub Actions workflow (`.github/workflows/docker-publish.yml`) that:
-1. Builds the production Docker image
-2. Pushes two tags to Docker Hub: `:latest` and `:<version from package.json>`
-
-**Required GitHub repository secrets:**
-- `DOCKERHUB_USERNAME` — your Docker Hub username
-- `DOCKERHUB_TOKEN` — a Docker Hub access token (hub.docker.com → Account Settings → Security)
-
-### Running on a server
-
-Copy `docker-compose.prod.yml` and a `.env` file to the server:
-
-```bash
-# .env
-DB_PASSWORD=your-postgres-password
-DATABASE_URL=postgresql://postgres:your-postgres-password@db:5432/etiqueta_zpl
-JWT_SECRET=generate-with-openssl-rand-hex-32
-FRONTEND_URL=http://<server-ip>:3001
-```
-
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
-
-This starts three containers: `db` (Postgres), `backend` (the app), and `watchtower`.
-
-### Automatic updates with Watchtower
-
-[Watchtower](https://containrrr.dev/watchtower/) runs as a sidecar container and polls Docker Hub every 5 minutes. When it detects a new `:latest` digest, it automatically pulls the new image and restarts the backend — no manual server intervention needed.
-
-The full automated deploy flow after a merge to `master`:
-```
-merge to master
-  → GitHub Actions builds + pushes :latest  (~50s)
-  → Watchtower detects new digest            (~5 min poll)
-  → pulls image + restarts backend           (automatic)
-```
+- **CI** (`.github/workflows/`): `test.yml` runs the backend tests against PostgreSQL 16 on every push, to any branch;
+  `codeql.yml` scans the code; `docker-publish.yml` builds the image on every merge to `master` and pushes `:latest`
+  (and the version of `package.json`) to Docker Hub. Secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
+- **Server:** `docker-compose.prod.yml` with a `.env` (`DB_PASSWORD`, `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL`)
+  starts `db` (PostgreSQL), `backend` and **Watchtower**, which pulls a new `:latest` within ~5 minutes and restarts the
+  backend. A merge to `master` is therefore a deploy.
+- **Before merging a pull request with a migration**, back up the database
+  (`docker exec <db container> pg_dump -U postgres -Fc <database> > backup.dump`). A daily backup with rotation and a
+  tested restore procedure is kept outside this repository.
+- The server answers the app's addresses (`/designs`, `/templates`, …) with `index.html`; a proxy in front must pass
+  them through.
 
 ---
 
-## Running Tests
-
-Tests live in the backend only and require a running PostgreSQL instance.
+## Running tests
 
 ```bash
-# Create the test database (one-time)
-createdb etiqueta_test
+# Backend: needs PostgreSQL and a test database (one-time: createdb etiqueta_test)
+cd backend
+DATABASE_URL=postgresql://postgres@localhost/etiqueta_test JWT_SECRET=test npm test
 
-# Run all tests
-cd backend && npm test
+# Only the ZPL tests (no database needed)
+npx jest src/zpl
+
+# Frontend: no browser or database needed (network modules are mocked)
+cd ../frontend
+npm test
+npx tsc --noEmit -p tsconfig.test.json   # types of the tests
 ```
 
-Each test suite truncates tables in the correct FK order before each test for isolation.
-
-### What is tested
-
-- **`zpl/generator.test.ts`** — unit tests for each element type's ZPL output, dynamic `{{variable}}` placeholders
-- **`zpl/parser.test.ts`** — round-trip tests: `elements → ZPL → elements`; unknown commands do not crash
-- **`auth/authService.test.ts`** — register, duplicate username, login, invalid credentials
-- **`designs/designsService.test.ts`** — create, list, get, delete designs; versions; ownership isolation
+- **Backend** (`backend/src/**/*.test.ts`): ZPL generation and parsing (including round trips and the formats that
+  must stay `raw`), pages and pagination, auth, sign-up, users and companies (roles, deletion), designs and variants by
+  company, integration tokens, the Labelary gate and quota (including separate processes), CSRF, and each migration
+  that changes data.
+- **Frontend** (`frontend/tests/*.test.ts`): the stores and the logic behind the screens (session, undo, pages,
+  tables, test data, preview queue, PDF, variables, accessibility rules and more).
+- CI runs the backend tests; run the frontend tests locally. If `backend/dist` exists, delete it before running the
+  backend tests (Jest would also run the compiled copies).
 
 ---
 
-## Project Structure
+## Project structure
 
 ```
 etiqueta_zpl/
-├── package.json                  # npm workspaces root
-├── Dockerfile                    # multi-stage: deps → build → production + dev stages
-├── docker-compose.yml            # dev stack (hot reload)
-├── docker-compose.prod.yml       # production stack (image from Docker Hub + Watchtower)
-├── .github/workflows/
-│   └── docker-publish.yml        # CI: build + push to Docker Hub on merge to master
+├── package.json                 # npm workspaces root (npm ci)
+├── Dockerfile                   # deps → build → production image (+ dev stages)
+├── docker-compose.yml           # development stack
+├── docker-compose.prod.yml      # production: image from Docker Hub + Watchtower
+├── .github/workflows/           # test.yml, codeql.yml, docker-publish.yml
 ├── frontend/
-│   ├── vite.config.ts            # dev server + /api proxy to :3001
-│   └── src/
-│       ├── App.tsx               # root layout, auth gate, page routing
-│       ├── types.ts              # DesignElement type definition
-│       ├── store/
-│       │   ├── useDesignerStore.ts   # canvas state + sync logic + undo/redo
-│       │   ├── useAuthStore.ts       # JWT token + silent refresh
-│       │   └── useDesignsStore.ts    # active design/version tracking + rename
-│       ├── components/
-│       │   ├── Canvas.tsx            # DnD canvas, element renderer
-│       │   ├── Sidebar.tsx           # element palette
-│       │   ├── Toolbar.tsx           # label size, save/preview/export, logout
-│       │   ├── PropertiesPanel.tsx   # element properties, z-order, duplicate
-│       │   ├── CodeEditor.tsx        # Monaco ZPL editor
-│       │   ├── TabSwitcher.tsx       # Design/Code toggle + zoom controls
-│       │   ├── SaveDesignModal.tsx   # save (new/version/overwrite)
-│       │   ├── ExportModal.tsx       # export format picker
-│       │   ├── PreviewPanel.tsx      # Labelary PNG render panel
-│       │   ├── SampleValuesModal.tsx # sample values for dynamic variables
-│       │   └── elements/             # per-type visual renderers
-│       ├── pages/
-│       │   ├── LoginPage.tsx         # register / login form
-│       │   └── MyDesignsPage.tsx     # design grid with search + inline rename
-│       └── utils/
-│           ├── zplClient.ts          # /api/generate-zpl, parse-zpl, preview, export
-│           ├── authClient.ts         # /api/auth/* + silent refresh
-│           ├── designsClient.ts      # /api/designs/*
-│           ├── zplFonts.ts           # Zebra font → CSS family/weight/transform map
-│           └── variables.ts          # {{var}} extraction + substitution
+│   ├── src/
+│   │   ├── App.tsx              # session gate and screen routing (History API, utils/navigation.ts)
+│   │   ├── components/          # Canvas, Toolbar, Sidebar, PropertiesPanel, CodeEditor, TestDataPanel, …
+│   │   │   └── elements/        # one renderer per element type
+│   │   ├── pages/               # Login, SignUp, MyDesigns, Templates, Tokens, Admin, Account, Help, Platform
+│   │   ├── store/               # Zustand stores (designer, designs, auth, account, simulation, …)
+│   │   ├── utils/               # API clients and the logic of the screens (units, snap, zplText, code128, …)
+│   │   └── i18n/                # pt-BR and en texts
+│   └── tests/                   # Jest tests of the frontend
 └── backend/
-    ├── drizzle/                  # generated migration SQL files
-    ├── drizzle.config.ts
+    ├── drizzle/                 # SQL migrations + meta/_journal.json
     └── src/
-        ├── index.ts              # startup: env var guards, initDb, listen
-        ├── app.ts                # Express app, CORS, helmet, route mounting
-        ├── config.ts             # centralised env var exports
-        ├── db/
-        │   ├── schema.ts         # Drizzle table definitions
-        │   ├── database.ts       # singleton client + initDb
-        │   └── migrate.ts        # runs drizzle migrations
-        ├── zpl/
-        │   ├── generator.ts      # elements → ZPL
-        │   ├── parser.ts         # ZPL → elements
-        │   └── types.ts          # element type definitions
-        ├── auth/
-        │   └── authService.ts    # bcrypt + JWT + refresh token rotation
-        ├── designs/
-        │   └── designsService.ts # CRUD for designs and versions
-        ├── middleware/
-        │   ├── authenticate.ts   # JWT verification
-        │   ├── errorHandler.ts   # centralised error handler
-        │   └── rateLimit.ts      # auth + proxy rate limiters
-        └── routes/
-            ├── auth.ts
-            ├── designs.ts
-            ├── zpl.ts
-            └── health.ts
+        ├── index.ts, app.ts, config.ts, labelaryConfig.ts, logger.ts
+        ├── zpl/                 # generator, parser, schema (Zod), pagination, tables, barcodes, graphics
+        ├── auth/                # login, sessions, the account check of every request
+        ├── users/               # users and companies (administration, sign-up)
+        ├── designs/             # designs, versions, variants, company scope
+        ├── templates/           # templates and categories
+        ├── tokens/              # integration tokens
+        ├── labelary/            # Labelary gate, quota and Retry-After handling
+        ├── middleware/          # authenticate, rate limits, CSRF, error handler
+        ├── routes/              # Express routers
+        └── db/                  # schema, database client, migrations runner
 ```
