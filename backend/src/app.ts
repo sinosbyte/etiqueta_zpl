@@ -15,6 +15,8 @@ import { tokensRouter } from './routes/tokens';
 import { meRouter, usersRouter, companiesRouter } from './routes/users';
 import { labelaryRouter } from './routes/labelary';
 import { healthRouter } from './routes/health';
+import { auditRouter } from './routes/audit';
+import { auditContextMiddleware } from './audit/auditService';
 import logger from './logger';
 import { isProduction, MAX_BODY_SIZE } from './config';
 import path from 'path';
@@ -48,6 +50,7 @@ app.use(cors({
 app.use(express.json({ limit: MAX_BODY_SIZE }));
 app.use(cookieParser());
 app.use(csrfProtection); // requests with cookies (refresh token) must come from the app itself
+app.use(auditContextMiddleware); // who acts and from where, for the audit log written by the services
 
 app.use('/health', healthRouter);
 app.use('/api/auth', authRouter);                         // public; limiters applied per-route
@@ -57,6 +60,7 @@ app.use('/api/me', usersLimiter, authenticate, meRouter);         // who am I (r
 app.use('/api/users', usersLimiter, authenticate, usersRouter);   // users of a company: administrators only
 app.use('/api/companies', usersLimiter, authenticate, companiesRouter); // companies: Sinosbyte administrators only
 app.use('/api/tokens', tokensLimiter, authenticate, tokensRouter); // integration tokens: signed-in session only
+app.use('/api/audit', usersLimiter, authenticate, auditRouter);   // audit log: administrators only
 app.use('/api/labelary', labelaryLimiter, authenticate, labelaryRouter); // quota of the Labelary service: signed-in session only
 app.use('/api', proxyLimiter, authenticate, zplRouter);   // rate-limited before the login check (CodeQL), then protected
 

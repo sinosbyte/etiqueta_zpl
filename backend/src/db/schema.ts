@@ -134,3 +134,20 @@ export const labelaryHoldsTable = pgTable('labelary_holds', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 }, (t) => [uniqueIndex('uq_labelary_holds_user').on(t.userId)]);
+
+// Audit log (0016, O6): who did what and when. No foreign keys (a record outlives the user who acted; names are copied).
+export const auditEventsTable = pgTable('audit_events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  companyId: integer('company_id'),
+  actorId: integer('actor_id'),
+  actorName: text('actor_name'),
+  actorRole: text('actor_role'),
+  action: text('action').notNull(),
+  targetType: text('target_type'),
+  targetId: text('target_id'),
+  targetName: text('target_name'),
+  details: jsonb('details').notNull().default({}).$type<Record<string, unknown>>(),
+  ip: text('ip'),
+  platformVisible: boolean('platform_visible').notNull().default(false),
+}, (t) => [index('idx_audit_events_company_at').on(t.companyId, t.at), index('idx_audit_events_at').on(t.at)]);

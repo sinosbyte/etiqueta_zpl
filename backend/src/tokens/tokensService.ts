@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '../db/database';
 import { apiTokensTable, usersTable, companiesTable } from '../db/schema';
 import { JWT_SECRET } from '../config';
+import { recordAudit } from '../audit/auditService';
 
 /** Every integration token starts with this, so it is easy to recognise (and to scan for in leaks). */
 export const TOKEN_PREFIX = 'zpd_';
@@ -72,14 +73,19 @@ export async function createToken(
 
   const token = TOKEN_PREFIX + crypto.randomBytes(32).toString('base64url');
   const expiresAt = expiresInDays ? sql`now() + (${expiresInDays} * interval '1 day')` : null;
-  const [row] = await db.insert(apiTokensTable).values({
-    companyId: actor.companyId,
-    userId: actor.userId,
-    name,
-    tokenHash: hashToken(token),
-    prefix: token.slice(0, TOKEN_PREFIX.length + 6),
-    expiresAt,
-  }).returning({ id: apiTokensTable.id });
+  const row = await db.transaction(async tx => {
+    const [inserted] = await tx.insert(apiTokensTable).values({
+      companyId: actor.companyId,
+      userId: actor.userId,
+      name,
+      tokenHash: hashToken(token),
+      prefix: token.slice(0, TOKEN_PREFIX.length + 6),
+      expiresAt,
+    }).returning({ id: apiTokensTable.id });
+    await recordAudit(tx, { action: 'token.created', companyId: actor.companyId, target: { type: 'token', id: inserted.id, name },
+      details: { expiresInDays: expiresInDays ?? null } });
+    return inserted;
+  });
   const [summary] = await summaries(eq(apiTokensTable.id, row.id));
   return { token, summary };
 }
@@ -118,15 +124,19 @@ export async function listTokens(companyId: number): Promise<TokenSummary[]> {
 
 /** Revokes one of the company's tokens. False when it is another company's, does not exist or is already revoked. */
 export async function revokeToken(companyId: number, tokenId: number): Promise<boolean> {
-  const rows = await getDb().update(apiTokensTable)
-    .set({ revokedAt: sql`now()` })
-    .where(and(
-      eq(apiTokensTable.id, tokenId),
-      eq(apiTokensTable.companyId, companyId),
-      sql`${apiTokensTable.revokedAt} is null`,
-    ))
-    .returning({ id: apiTokensTable.id });
-  return rows.length > 0;
+  return getDb().transaction(async tx => {
+    const rows = await tx.update(apiTokensTable)
+      .set({ revokedAt: sql`now()` })
+      .where(and(
+        eq(apiTokensTable.id, tokenId),
+        eq(apiTokensTable.companyId, companyId),
+        sql`${apiTokensTable.revokedAt} is null`,
+      ))
+      .returning({ id: apiTokensTable.id, name: apiTokensTable.name });
+    if (rows.length === 0) return false;
+    await recordAudit(tx, { action: 'token.revoked', companyId, target: { type: 'token', id: tokenId, name: rows[0].name } });
+    return true;
+  });
 }
 
 /**
@@ -134,10 +144,14 @@ export async function revokeToken(companyId: number, tokenId: number): Promise<b
  * False when it is another company's or does not exist.
  */
 export async function deleteToken(companyId: number, tokenId: number): Promise<boolean> {
-  const rows = await getDb().delete(apiTokensTable)
-    .where(and(eq(apiTokensTable.id, tokenId), eq(apiTokensTable.companyId, companyId)))
-    .returning({ id: apiTokensTable.id });
-  return rows.length > 0;
+  return getDb().transaction(async tx => {
+    const rows = await tx.delete(apiTokensTable)
+      .where(and(eq(apiTokensTable.id, tokenId), eq(apiTokensTable.companyId, companyId)))
+      .returning({ id: apiTokensTable.id, name: apiTokensTable.name });
+    if (rows.length === 0) return false;
+    await recordAudit(tx, { action: 'token.deleted', companyId, target: { type: 'token', id: tokenId, name: rows[0].name } });
+    return true;
+  });
 }
 
 /** The company of a valid token (not revoked, not expired, company active), or null. */

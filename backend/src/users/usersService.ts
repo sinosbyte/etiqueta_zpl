@@ -2,8 +2,9 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { asc, eq, sql } from 'drizzle-orm';
 import { getDb } from '../db/database';
-import { apiTokensTable, companiesTable, designsTable, labelaryHoldsTable, refreshTokensTable, usersTable, UserRole } from '../db/schema';
+import { apiTokensTable, auditEventsTable, companiesTable, designsTable, labelaryHoldsTable, refreshTokensTable, usersTable, UserRole } from '../db/schema';
 import { RequestUser, isAdminRole } from '../auth/account';
+import { recordAudit } from '../audit/auditService';
 
 /**
  * Administration of users and companies (Fase 05, etapa 3).
@@ -178,12 +179,19 @@ export async function createUser(actor: RequestUser, input: NewUser): Promise<{ 
   if (!c) throw err.companyNotFound();
   if (!mayGive(actor, input.role, c.isPlatform)) throw err.roleNotAllowed();
   const password = temporaryPassword();
+  const passwordHash = await hash(password);
   try {
-    const [row] = await db.insert(usersTable).values({
-      username: input.username, email: input.email, role: input.role, isAdmin: input.role === 'platform_admin',
-      companyId: company, passwordHash: await hash(password), mustChangePassword: true,
-    }).returning(userColumns);
-    return { user: toSummary(row), temporaryPassword: password };
+    return await db.transaction(async tx => {
+      const [row] = await tx.insert(usersTable).values({
+        username: input.username, email: input.email, role: input.role, isAdmin: input.role === 'platform_admin',
+        companyId: company, passwordHash, mustChangePassword: true,
+      }).returning(userColumns);
+      await recordAudit(tx, {
+        action: 'user.created', companyId: company, target: { type: 'user', id: row.id, name: row.username },
+        details: { role: row.role }, platformVisible: isAdminRole(row.role),
+      });
+      return { user: toSummary(row), temporaryPassword: password };
+    });
   } catch (e) {
     rethrowUnique(e);
   }
@@ -228,6 +236,19 @@ export async function updateUser(actor: RequestUser, id: number, changes: UserCh
         active: nextActive,
       }).where(eq(usersTable.id, target.id)).returning(userColumns);
       if (!nextActive) await revokeUserSessions(tx, target.id);
+      const who = { type: 'user' as const, id: target.id, name: target.username };
+      const involvesAdmin = isAdminRole(target.role) || isAdminRole(nextRole);
+      if (nextRole !== target.role) {
+        await recordAudit(tx, { action: 'user.role_changed', companyId: target.companyId, target: who,
+          details: { from: target.role, to: nextRole }, platformVisible: involvesAdmin });
+      }
+      if (nextActive !== target.active) {
+        await recordAudit(tx, { action: nextActive ? 'user.reactivated' : 'user.deactivated', companyId: target.companyId,
+          target: who, platformVisible: involvesAdmin });
+      }
+      if (changes.email !== undefined && changes.email !== target.email) {
+        await recordAudit(tx, { action: 'user.email_changed', companyId: target.companyId, target: who, platformVisible: involvesAdmin });
+      }
       return toSummary(row);
     });
   } catch (e) {
@@ -237,14 +258,18 @@ export async function updateUser(actor: RequestUser, id: number, changes: UserCh
 }
 
 export async function resetPassword(actor: RequestUser, id: number): Promise<{ user: UserSummary; temporaryPassword: string }> {
-  const db = getDb();
-  const target = await reachable(db, actor, id);
-  if (target.id === actor.userId) throw err.selfReset();
   const password = temporaryPassword();
-  const [row] = await db.update(usersTable).set({ passwordHash: await hash(password), mustChangePassword: true })
-    .where(eq(usersTable.id, target.id)).returning(userColumns);
-  await revokeUserSessions(db, target.id);
-  return { user: toSummary(row), temporaryPassword: password };
+  const passwordHash = await hash(password);
+  return getDb().transaction(async tx => {
+    const target = await reachable(tx, actor, id);
+    if (target.id === actor.userId) throw err.selfReset();
+    const [row] = await tx.update(usersTable).set({ passwordHash, mustChangePassword: true })
+      .where(eq(usersTable.id, target.id)).returning(userColumns);
+    await revokeUserSessions(tx, target.id);
+    await recordAudit(tx, { action: 'user.password_reset', companyId: target.companyId,
+      target: { type: 'user', id: target.id, name: target.username }, platformVisible: isAdminRole(target.role) });
+    return { user: toSummary(row), temporaryPassword: password };
+  });
 }
 
 /**
@@ -261,6 +286,9 @@ export async function deleteUser(actor: RequestUser, id: number): Promise<void> 
     if (target.active) throw err.deleteActive();
     await tx.delete(labelaryHoldsTable).where(eq(labelaryHoldsTable.userId, target.id));
     await tx.delete(usersTable).where(eq(usersTable.id, target.id));
+    await recordAudit(tx, { action: 'user.deleted', companyId: target.companyId,
+      target: { type: 'user', id: target.id, name: target.username }, details: { role: target.role },
+      platformVisible: isAdminRole(target.role) });
   });
 }
 
@@ -300,6 +328,10 @@ export async function createCompany(input: NewCompany): Promise<{ company: Compa
         username: input.admin.username, email: input.admin.email, role: 'company_admin', isAdmin: false,
         companyId: company.id, passwordHash, mustChangePassword: true,
       }).returning(userColumns);
+      await recordAudit(tx, { action: 'company.created', companyId: company.id,
+        target: { type: 'company', id: company.id, name: company.name }, platformVisible: true });
+      await recordAudit(tx, { action: 'user.created', companyId: company.id,
+        target: { type: 'user', id: user.id, name: user.username }, details: { role: user.role }, platformVisible: true });
       return {
         company: { id: company.id, name: company.name, active: company.active, createdAt: iso(company.createdAt), userCount: 1, designCount: 0 },
         user: toSummary(user),
@@ -332,6 +364,9 @@ export async function signUpCompany(input: SignUp): Promise<{ userId: number; us
         username: input.username, email: input.email, role: 'company_admin', isAdmin: false,
         companyId: company.id, passwordHash, mustChangePassword: false,
       }).returning({ id: usersTable.id, username: usersTable.username });
+      await recordAudit(tx, { action: 'company.signed_up', companyId: company.id,
+        target: { type: 'company', id: company.id, name: input.companyName }, platformVisible: true,
+        actor: { id: user.id, username: user.username, role: 'company_admin' } });
       return { userId: user.id, username: user.username };
     });
   } catch (e) {
@@ -353,6 +388,15 @@ export async function updateCompany(actor: RequestUser, id: number, changes: Com
       ...(changes.active !== undefined ? { active: changes.active } : {}),
     }).where(eq(companiesTable.id, id));
     if (changes.active === false) await revokeCompanySessions(tx, id);
+    const it = { type: 'company' as const, id, name: changes.name ?? company.name };
+    if (changes.name !== undefined && changes.name !== company.name) {
+      await recordAudit(tx, { action: 'company.renamed', companyId: id, target: it,
+        details: { from: company.name, to: changes.name }, platformVisible: true });
+    }
+    if (changes.active !== undefined && changes.active !== company.active) {
+      await recordAudit(tx, { action: changes.active ? 'company.reactivated' : 'company.deactivated', companyId: id,
+        target: it, platformVisible: true });
+    }
     return (await companiesWhere(tx, sql`c.id = ${id}`))[0];
   });
 }
@@ -375,8 +419,16 @@ export async function deleteCompany(actor: RequestUser, id: number, confirmName:
     await tx.delete(designsTable).where(eq(designsTable.companyId, id));
     await tx.delete(apiTokensTable).where(eq(apiTokensTable.companyId, id));
     await tx.execute(sql`DELETE FROM labelary_holds WHERE user_id IN (SELECT id FROM users WHERE company_id = ${id})`);
+    const [counts] = (await tx.execute(sql`SELECT
+      (SELECT count(*)::int FROM users WHERE company_id = ${id}) AS users,
+      (SELECT count(*)::int FROM designs WHERE company_id = ${id}) AS designs`)).rows as any[];
     await tx.delete(usersTable).where(eq(usersTable.companyId, id));
     await tx.delete(companiesTable).where(eq(companiesTable.id, id));
+    // The company's own events go with it (LGPD); the platform keeps the record of the deletion
+    await tx.delete(auditEventsTable).where(eq(auditEventsTable.companyId, id));
+    await recordAudit(tx, { action: 'company.deleted', companyId: actor.companyId,
+      target: { type: 'company', id, name: company.name }, details: { users: counts.users, designs: counts.designs },
+      platformVisible: true });
   });
 }
 
@@ -388,7 +440,13 @@ export async function updateOwnEmail(userId: number, email: string, currentPassw
   const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
   if (!row || !(await bcrypt.compare(currentPassword, row.passwordHash))) throw new UsersError(400, 'Current password is wrong');
   try {
-    await db.update(usersTable).set({ email }).where(eq(usersTable.id, userId));
+    await db.transaction(async tx => {
+      await tx.update(usersTable).set({ email }).where(eq(usersTable.id, userId));
+      if (email !== row.email) {
+        await recordAudit(tx, { action: 'account.email_changed', companyId: row.companyId,
+          target: { type: 'user', id: row.id, name: row.username }, platformVisible: isAdminRole(row.role) });
+      }
+    });
   } catch (e) {
     rethrowUnique(e);
   }

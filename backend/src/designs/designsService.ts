@@ -5,6 +5,7 @@ import { inCompanyOf, Who } from './scope';
 import { isAdminRole } from '../auth/account';
 import { Element, PagesConfig } from '../zpl/types';
 import { elementsFitPages } from '../zpl/schema';
+import { recordAudit } from '../audit/auditService';
 
 export interface DesignPayload {
   zpl: string;
@@ -176,12 +177,22 @@ export async function getLatestVersion(who: Who, designId: number): Promise<Vers
 export async function renameDesign(userId: number, designId: number, name: string): Promise<DesignSummary | undefined> {
   const db = getDb();
   try {
-    const rows = await db
-      .update(designsTable)
-      .set({ name, updatedAt: new Date() })
-      .where(and(eq(designsTable.id, designId), inCompanyOf(userId)))
-      .returning();
-    if (!rows.length) return undefined;
+    const renamed = await db.transaction(async tx => {
+      const [before] = await tx.select({ name: designsTable.name }).from(designsTable)
+        .where(and(eq(designsTable.id, designId), inCompanyOf(userId)));
+      const rows = await tx
+        .update(designsTable)
+        .set({ name, updatedAt: new Date() })
+        .where(and(eq(designsTable.id, designId), inCompanyOf(userId)))
+        .returning();
+      if (!rows.length) return false;
+      if (before && before.name !== name) {
+        await recordAudit(tx, { action: 'design.renamed', companyId: rows[0].companyId,
+          target: { type: 'design', id: designId, name }, details: { from: before.name, to: name } });
+      }
+      return true;
+    });
+    if (!renamed) return undefined;
   } catch (e) {
     if (isUniqueViolation(e)) throw new Error('DESIGN_NAME_TAKEN');
     throw e;
@@ -202,11 +213,16 @@ export async function deleteDesign(userId: number, designId: number): Promise<bo
     const [user] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId));
     if (!user || !isAdminRole(user.role)) throw new Error('DELETE_NOT_ALLOWED');
   }
-  const rows = await db
-    .delete(designsTable)
-    .where(and(eq(designsTable.id, designId), inCompanyOf(userId)))
-    .returning({ id: designsTable.id });
-  return rows.length > 0;
+  return db.transaction(async tx => {
+    const rows = await tx
+      .delete(designsTable)
+      .where(and(eq(designsTable.id, designId), inCompanyOf(userId)))
+      .returning({ id: designsTable.id, name: designsTable.name, companyId: designsTable.companyId });
+    if (rows.length === 0) return false;
+    await recordAudit(tx, { action: 'design.deleted', companyId: rows[0].companyId,
+      target: { type: 'design', id: designId, name: rows[0].name } });
+    return true;
+  });
 }
 
 async function insertVersion(designId: number, payload: DesignPayload): Promise<number> {
