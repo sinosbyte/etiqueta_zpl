@@ -3,6 +3,7 @@ import { getDb, isUniqueViolation } from '../db/database';
 import { templatesTable, usersTable } from '../db/schema';
 import { Element } from '../zpl/types';
 import { DEFAULT_TEMPLATE_CATEGORY, TemplateCategory } from './categories';
+import { currentCompanyId, recordAudit } from '../audit/auditService';
 
 export interface TemplatePayload {
   zpl: string;
@@ -63,17 +64,21 @@ export async function createTemplate(
   category: TemplateCategory = DEFAULT_TEMPLATE_CATEGORY,
 ): Promise<{ id: number }> {
   try {
-    const rows = await getDb().insert(templatesTable).values({
-      name,
-      description,
-      category,
-      zpl: payload.zpl,
-      elementsJson: payload.elements,
-      labelWidth: payload.labelWidth,
-      labelHeight: payload.labelHeight,
-      createdBy: userId,
-    }).returning({ id: templatesTable.id });
-    return { id: rows[0].id };
+    return await getDb().transaction(async tx => {
+      const rows = await tx.insert(templatesTable).values({
+        name,
+        description,
+        category,
+        zpl: payload.zpl,
+        elementsJson: payload.elements,
+        labelWidth: payload.labelWidth,
+        labelHeight: payload.labelHeight,
+        createdBy: userId,
+      }).returning({ id: templatesTable.id });
+      await recordAudit(tx, { action: 'template.created', companyId: currentCompanyId(),
+        target: { type: 'template', id: rows[0].id, name }, details: { category } });
+      return { id: rows[0].id };
+    });
   } catch (e) {
     if (isUniqueViolation(e)) throw new Error('TEMPLATE_NAME_TAKEN');
     throw e;
@@ -87,17 +92,26 @@ export async function updateTemplate(
   payload?: TemplatePayload,
 ): Promise<boolean> {
   try {
-    const rows = await getDb().update(templatesTable).set({
-      ...fields,
-      ...(payload && {
-        zpl: payload.zpl,
-        elementsJson: payload.elements,
-        labelWidth: payload.labelWidth,
-        labelHeight: payload.labelHeight,
-      }),
-      updatedAt: new Date(),
-    }).where(eq(templatesTable.id, id)).returning({ id: templatesTable.id });
-    return rows.length > 0;
+    return await getDb().transaction(async tx => {
+      const [before] = await tx.select({ name: templatesTable.name }).from(templatesTable).where(eq(templatesTable.id, id));
+      const rows = await tx.update(templatesTable).set({
+        ...fields,
+        ...(payload && {
+          zpl: payload.zpl,
+          elementsJson: payload.elements,
+          labelWidth: payload.labelWidth,
+          labelHeight: payload.labelHeight,
+        }),
+        updatedAt: new Date(),
+      }).where(eq(templatesTable.id, id)).returning({ id: templatesTable.id, name: templatesTable.name });
+      if (rows.length === 0) return false;
+      const details: Record<string, string | boolean> = { label: !!payload };
+      if (fields.name !== undefined && before && fields.name !== before.name) { details.from = before.name; details.to = fields.name; }
+      if (fields.category !== undefined) details.category = fields.category;
+      await recordAudit(tx, { action: 'template.updated', companyId: currentCompanyId(),
+        target: { type: 'template', id, name: rows[0].name }, details });
+      return true;
+    });
   } catch (e) {
     if (isUniqueViolation(e)) throw new Error('TEMPLATE_NAME_TAKEN');
     throw e;
@@ -105,6 +119,11 @@ export async function updateTemplate(
 }
 
 export async function deleteTemplate(id: number): Promise<boolean> {
-  const rows = await getDb().delete(templatesTable).where(eq(templatesTable.id, id)).returning({ id: templatesTable.id });
-  return rows.length > 0;
+  return getDb().transaction(async tx => {
+    const rows = await tx.delete(templatesTable).where(eq(templatesTable.id, id))
+      .returning({ id: templatesTable.id, name: templatesTable.name });
+    if (rows.length === 0) return false;
+    await recordAudit(tx, { action: 'template.deleted', companyId: currentCompanyId(), target: { type: 'template', id, name: rows[0].name } });
+    return true;
+  });
 }

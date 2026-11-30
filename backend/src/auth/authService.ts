@@ -6,6 +6,7 @@ import { getDb, isUniqueViolation } from '../db/database';
 import { usersTable, refreshTokensTable, companiesTable } from '../db/schema';
 import { loadAccount, isUsable } from './account';
 import { JWT_SECRET, JWT_ALGORITHM, JWT_EXPIRES_IN, REFRESH_TOKEN_TTL_MS } from '../config';
+import { recordAudit } from '../audit/auditService';
 
 export interface JwtPayload {
   userId: number;
@@ -128,8 +129,14 @@ export async function changePassword(userId: number, current: string, next: stri
   const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
   if (!row || !(await bcrypt.compare(current, row.passwordHash))) throw new Error('INVALID_CREDENTIALS');
   if (current === next) throw new Error('SAME_PASSWORD');
-  await db.update(usersTable).set({ passwordHash: await bcrypt.hash(next, 10), mustChangePassword: false }).where(eq(usersTable.id, userId));
-  await db.delete(refreshTokensTable).where(eq(refreshTokensTable.userId, userId));
+  const passwordHash = await bcrypt.hash(next, 10);
+  await db.transaction(async tx => {
+    await tx.update(usersTable).set({ passwordHash, mustChangePassword: false }).where(eq(usersTable.id, userId));
+    await tx.delete(refreshTokensTable).where(eq(refreshTokensTable.userId, userId));
+    await recordAudit(tx, { action: 'account.password_changed', companyId: row.companyId,
+      target: { type: 'user', id: row.id, name: row.username }, platformVisible: row.role !== 'member',
+      actor: { id: row.id, username: row.username, role: row.role } });
+  });
 }
 
 /** Revoke a refresh token (logout). No-op if it doesn't exist. */
