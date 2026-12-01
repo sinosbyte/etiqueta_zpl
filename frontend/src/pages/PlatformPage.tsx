@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AuditPanel } from '../components/AuditPanel';
 import { requestLogout } from '../utils/logout';
 import { useT } from '../i18n';
 import { LanguageSelect } from '../components/LanguageSelect';
@@ -8,7 +9,7 @@ import { navigate } from '../utils/navigation';
 import { UsersPanel, CompaniesPanel } from './AdminPage';
 import { TemplatesPage } from './TemplatesPage';
 
-export type PlatformTab = 'companies' | 'users' | 'templates';
+export type PlatformTab = 'companies' | 'users' | 'templates' | 'audit';
 
 /**
  * The console of the Sinosbyte administrators (Fase 06, etapa 3): where they land after the login. Companies, the
@@ -60,15 +61,18 @@ export function PlatformPage({ initialTab = 'companies' }: { initialTab?: Platfo
         {tabBtn('companies', t('admin.tab.companies'))}
         {tabBtn('users', t('admin.tab.users'))}
         {tabBtn('templates', t('sidebar.templates'))}
+        {tabBtn('audit', t('admin.tab.audit'))}
       </div>
       {tab === 'templates'
         ? <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}><TemplatesPage onBack={() => undefined} embedded /></div>
         : (
           <div className="chrome-scroll" style={{ flex: 1, overflowY: 'auto', padding: 24 }}>
             <div style={{ maxWidth: 980, display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {tab === 'users'
-                ? <UsersPanel companyId={companyId} setCompanyId={setCompanyId} />
-                : <CompaniesPanel onShowUsers={id => { setCompanyId(id); setTab('users'); }} />}
+              {tab === 'audit'
+                ? <AuditPanel />
+                : tab === 'users'
+                  ? <UsersPanel companyId={companyId} setCompanyId={setCompanyId} />
+                  : <CompaniesPanel onShowUsers={id => { setCompanyId(id); setTab('users'); }} />}
             </div>
           </div>
         )}

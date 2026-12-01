@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useT } from '../i18n';
 import { PageHeader } from './AccountPage';
 import { TemporaryPassword } from '../components/TemporaryPassword';
+import { AuditPanel } from '../components/AuditPanel';
 import { useAccountStore } from '../store/useAccountStore';
 import { askConfirm } from '../store/useDialogStore';
 import { toast } from '../store/useToastStore';
@@ -25,7 +26,7 @@ type Shown = { username: string; password: string } | null;
 export function AdminPage({ onBack }: { onBack: () => void }) {
   const t = useT();
   const { me, load } = useAccountStore();
-  const [tab, setTab] = useState<'users' | 'companies'>('users');
+  const [tab, setTab] = useState<'users' | 'companies' | 'audit'>('users');
   const [companyId, setCompanyId] = useState<number | undefined>(undefined);
   useEffect(() => { if (!me) void load(); }, [me, load]);
 
@@ -39,7 +40,7 @@ export function AdminPage({ onBack }: { onBack: () => void }) {
     );
   }
   const platform = canManageCompanies(me.role);
-  const tabBtn = (key: 'users' | 'companies', label: string) => (
+  const tabBtn = (key: 'users' | 'companies' | 'audit', label: string) => (
     <button type="button" onClick={() => setTab(key)} className={tab === key ? 'chrome-btn chrome-btn-primary' : 'chrome-btn chrome-btn-ghost'} style={{ fontSize: 12 }} data-testid={`admin-tab-${key}`}>
       {label}
     </button>
@@ -49,10 +50,16 @@ export function AdminPage({ onBack }: { onBack: () => void }) {
       <PageHeader title={t('admin.title')} onBack={onBack} />
       <div className="chrome-scroll" style={{ flex: 1, overflowY: 'auto', padding: 24 }}>
         <div style={{ maxWidth: 980, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {platform && <div style={{ display: 'flex', gap: 8 }}>{tabBtn('users', t('admin.tab.users'))}{tabBtn('companies', t('admin.tab.companies'))}</div>}
-          {tab === 'users' || !platform
-            ? <UsersPanel companyId={companyId} setCompanyId={setCompanyId} />
-            : <CompaniesPanel onShowUsers={id => { setCompanyId(id); setTab('users'); }} />}
+          <div style={{ display: 'flex', gap: 8 }}>
+            {tabBtn('users', t('admin.tab.users'))}
+            {platform && tabBtn('companies', t('admin.tab.companies'))}
+            {tabBtn('audit', t('admin.tab.audit'))}
+          </div>
+          {tab === 'audit'
+            ? <AuditPanel />
+            : tab === 'users' || !platform
+              ? <UsersPanel companyId={companyId} setCompanyId={setCompanyId} />
+              : <CompaniesPanel onShowUsers={id => { setCompanyId(id); setTab('users'); }} />}
         </div>
       </div>
     </div>
