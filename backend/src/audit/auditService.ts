@@ -54,7 +54,9 @@ export function currentActor(): AuditActor | null {
   return u && !u.viaToken ? { id: u.userId, username: u.username, role: u.role } : null;
 }
 export const currentCompanyId = (): number | null => context.getStore()?.req?.user?.companyId ?? null;
-const currentIp = (): string | null => context.getStore()?.req?.ip ?? null;
+/** An IPv4 address seen through IPv6 ("::ffff:10.1.1.102") is kept as the IPv4 address ("10.1.1.102") */
+export const plainIp = (ip: string | null | undefined): string | null => (ip ? ip.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '') : null);
+const currentIp = (): string | null => plainIp(context.getStore()?.req?.ip);
 
 // ---------- writing ----------
 

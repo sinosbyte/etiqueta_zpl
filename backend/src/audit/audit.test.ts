@@ -13,7 +13,7 @@ import {
   labelaryHoldsTable, templatesTable, auditEventsTable,
 } from '../db/schema';
 import { registerUser } from '../auth/authService';
-import { purgeOldAuditEvents, recordAudit } from './auditService';
+import { plainIp, purgeOldAuditEvents, recordAudit } from './auditService';
 
 /**
  * O6 (2026-11-30): the audit log. Every administrative or security action writes one event in the same transaction
@@ -246,6 +246,18 @@ describe('who sees what', () => {
     expect((await audit('ana', `?from=${encodeURIComponent(new Date(Date.now() + 60000).toISOString())}`).expect(200)).body.total).toBe(0);
     await audit('ana', '?action=DROP TABLE').expect(400);
     await audit('ana', '?limit=1000').expect(400);
+  });
+});
+
+describe('the address is kept as people know it', () => {
+  test('an IPv4 address seen through IPv6 is kept as IPv4; anything else as it came', () => {
+    expect(plainIp('::ffff:10.1.1.102')).toBe('10.1.1.102');
+    expect(plainIp('::FFFF:192.168.0.7')).toBe('192.168.0.7');
+    expect(plainIp('10.1.1.102')).toBe('10.1.1.102');
+    expect(plainIp('::1')).toBe('::1');
+    expect(plainIp('2001:db8::ffff:1')).toBe('2001:db8::ffff:1');
+    expect(plainIp('::ffff:abcd')).toBe('::ffff:abcd');
+    expect(plainIp(undefined)).toBeNull();
   });
 });
 

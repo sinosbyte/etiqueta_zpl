@@ -6,7 +6,7 @@ import * as path from 'path';
 jest.mock('../src/utils/authClient', () => ({ API_BASE: '', getToken: () => null, saveToken: jest.fn(), triggerOn401: jest.fn(), refreshAccessToken: jest.fn(async () => null) }));
 
 import {
-  AUDIT_ACTIONS, AuditItem, auditDetail, auditQueryString, auditText, auditWhen, periodFrom,
+  AUDIT_ACTIONS, AuditItem, auditDetail, auditIp, auditQueryString, auditText, auditWhen, periodFrom,
 } from '../src/utils/audit';
 import { t, useLangStore } from '../src/i18n';
 import { en } from '../src/i18n/en';
@@ -71,6 +71,13 @@ describe('filters and the request', () => {
     expect(auditQueryString({ limit: 50, offset: 0 })).toBe('limit=50&offset=0');
     expect(auditQueryString({ companyId: 7, from: new Date('2026-11-24T12:00:00Z'), action: 'user.deleted', limit: 50, offset: 50 }))
       .toBe('companyId=7&from=2026-11-24T12%3A00%3A00.000Z&action=user.deleted&limit=50&offset=50');
+  });
+
+  test('the address without the IPv6 prefix of an IPv4 address (also in records written before)', () => {
+    expect(auditIp('::ffff:10.1.1.102')).toBe('10.1.1.102');
+    expect(auditIp('10.1.1.102')).toBe('10.1.1.102');
+    expect(auditIp('::1')).toBe('::1');
+    expect(auditIp(null)).toBe('—');
   });
 
   test('date and time as day/month/year and hour:minute', () => {

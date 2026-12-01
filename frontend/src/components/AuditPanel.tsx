@@ -4,7 +4,7 @@ import { useAccountStore } from '../store/useAccountStore';
 import { CompanySummary, listCompanies } from '../utils/accountClient';
 import { canManageCompanies } from '../utils/admin';
 import {
-  AUDIT_GROUPS, AUDIT_PERIODS, AuditItem, AuditPeriod, auditDetail, auditText, auditWhen, listAudit, periodFrom,
+  AUDIT_GROUPS, AUDIT_PERIODS, AuditItem, AuditPeriod, auditDetail, auditIp, auditText, auditWhen, listAudit, periodFrom,
 } from '../utils/audit';
 
 const PAGE = 50;
@@ -111,7 +111,7 @@ export function AuditPanel() {
                       {auditText(item, t)}
                       {detail && <div style={{ fontSize: 11, color: 'var(--chrome-text-faint)', marginTop: 2 }}>{detail}</div>}
                     </td>
-                    <td style={{ ...td, whiteSpace: 'nowrap', fontSize: 12, color: 'var(--chrome-text-faint)' }}>{item.ip ?? '—'}</td>
+                    <td style={{ ...td, whiteSpace: 'nowrap', fontSize: 12, color: 'var(--chrome-text-faint)' }}>{auditIp(item.ip)}</td>
                   </tr>
                 );
               })}
