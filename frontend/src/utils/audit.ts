@@ -82,6 +82,9 @@ export function auditDetail(item: AuditItem, t: Translate): string | null {
   return null;
 }
 
+/** The address as people know it: "::ffff:10.1.1.102" (IPv4 seen through IPv6, as older records keep it) is 10.1.1.102 */
+export const auditIp = (ip: string | null): string => (ip ? ip.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '') : '—');
+
 /** Date and time on the screen, in the browser's time zone: 30/11/2026 14:05 */
 export function auditWhen(iso: string, lang: string): string {
   const d = new Date(iso);
