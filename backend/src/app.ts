@@ -1,6 +1,5 @@
 import express from 'express';
 import cors from 'cors';
-import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
 import { authRouter } from './routes/auth';
@@ -8,6 +7,7 @@ import { authenticate } from './middleware/authenticate';
 import { designsLimiter, labelaryLimiter, proxyLimiter, templatesLimiter, tokensLimiter, usersLimiter } from './middleware/rateLimit';
 import { errorHandler } from './middleware/errorHandler';
 import { csrfProtection, isAllowedOrigin } from './middleware/csrf';
+import { securityHeaders } from './middleware/securityHeaders';
 import { zplRouter } from './routes/zpl';
 import { designsRouter } from './routes/designs';
 import { templatesRouter } from './routes/templates';
@@ -24,10 +24,7 @@ import path from 'path';
 const app = express();
 
 // Security headers (CSP, HSTS, X-Content-Type-Options, etc.)
-app.use(helmet({
-  crossOriginOpenerPolicy: false,
-  contentSecurityPolicy: false,
-}));
+app.use(securityHeaders);
 
 // Structured HTTP request logging
 app.use(pinoHttp({ logger }));
