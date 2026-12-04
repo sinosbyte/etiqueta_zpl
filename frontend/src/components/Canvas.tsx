@@ -22,12 +22,12 @@ import { LineElement } from './elements/LineElement';
 import { ImageElement } from './elements/ImageElement';
 import { usePanning } from '../hooks/usePanning';
 import { useElementResize } from '../hooks/useElementResize';
-import { extractVariables, substituteVariables } from '../utils/variables';
 import { useT, t as translate } from '../i18n';
 import { barcodeFit } from '../utils/barcodeFit';
 import { boundsIssue, boundsIssues } from '../utils/labelBounds';
 import { turnedSize } from '../utils/rotation';
 import { elementLabel } from '../utils/pageTransferActions';
+import { withSampleValue } from '../utils/sampleValue';
 
 const GUIDE_COLOR = '#ec4899';
 
@@ -81,17 +81,6 @@ function GapMarker({ guide: g, zoom }: { guide: Guide; zoom: number }) {
       </span>
     </div>
   );
-}
-
-// A barcode/QR with its sample value in place of {{variables}}, so the canvas
-// draws real bars. Variables without a sample value stay as placeholders.
-function withSampleValue(element: DesignElement, samples: Record<string, string>): DesignElement {
-  if (element.dynamic && element.variableName) {
-    const sample = samples[element.variableName];
-    return sample ? { ...element, dynamic: false, value: sample } : element;
-  }
-  if (!element.value || extractVariables(element.value).some(v => !samples[v])) return element;
-  return { ...element, value: substituteVariables(element.value, samples) };
 }
 
 function ElementRenderer({ element, scale }: { element: DesignElement; scale: number }) {

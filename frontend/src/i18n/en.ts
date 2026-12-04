@@ -307,6 +307,7 @@ export const en = {
   'templates.deleteConfirm': 'Delete the template "{name}" for every user? This cannot be undone.',
   'templates.deleted': 'Template "{name}" deleted',
   'templates.deleteTitle': 'Delete template',
+  'templates.sampleNote': 'Fields are shown with example values.',
   'templates.emptyCategory': 'No templates in this category.',
   'templates.previewLoading': 'Loading the preview…',
   'templates.previewFailed': 'Preview unavailable',

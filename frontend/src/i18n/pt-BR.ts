@@ -309,6 +309,7 @@ export const ptBR: Record<keyof typeof en, string> = {
   'templates.deleteConfirm': 'Excluir o template "{name}" para todos os usuários? Não dá para desfazer.',
   'templates.deleted': 'Template "{name}" excluído',
   'templates.deleteTitle': 'Excluir template',
+  'templates.sampleNote': 'Os campos aparecem com valores de exemplo.',
   'templates.emptyCategory': 'Nenhum template nesta categoria.',
   'templates.previewLoading': 'Carregando a prévia…',
   'templates.previewFailed': 'Prévia indisponível',

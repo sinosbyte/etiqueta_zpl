@@ -60,6 +60,7 @@ export function TemplatePreviewModal({ template, onClose, onUse }: Props) {
             </span>
           )}
         </div>
+        <span style={{ fontSize: 11, color: 'var(--chrome-text-faint)' }} data-testid="template-sample-note">{t('templates.sampleNote')}</span>
         {template.description && (
           <p style={{ fontSize: 12, color: 'var(--chrome-text-muted)', lineHeight: 1.5, margin: 0, width: Math.max(width, 280), maxWidth: '100%' }}>{template.description}</p>
         )}

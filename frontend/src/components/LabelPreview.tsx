@@ -1,5 +1,7 @@
 import React from 'react';
 import { DesignElement } from '../types';
+import { templateSamples } from '../utils/templateSamples';
+import { withSampleValue } from '../utils/sampleValue';
 import { TextElement } from './elements/TextElement';
 import { BarcodeElement } from './elements/BarcodeElement';
 import { I2of5Element } from './elements/I2of5Element';
@@ -16,9 +18,12 @@ interface Props {
   scale: number;        // pixels per dot
 }
 
-function drawElement(element: DesignElement, scale: number): React.ReactNode {
+function drawElement(element: DesignElement, scale: number, samples: Record<string, string>): React.ReactNode {
+  if (element.type === 'barcode128' || element.type === 'barcodeI2of5' || element.type === 'qrcode' || element.type === 'datamatrix') {
+    element = withSampleValue(element, samples);
+  }
   switch (element.type) {
-    case 'text': return <TextElement element={element} scale={scale} />;
+    case 'text': return <TextElement element={element} scale={scale} samples={samples} />;
     case 'barcode128': return <BarcodeElement element={element} scale={scale} />;
     case 'barcodeI2of5': return <I2of5Element element={element} scale={scale} />;
     case 'qrcode': return <QRCodeElement element={element} scale={scale} />;
@@ -32,9 +37,11 @@ function drawElement(element: DesignElement, scale: number): React.ReactNode {
 
 /**
  * A label drawn as the editor draws it, read-only: the same element components
- * placed at x/y (in dots) times the scale. {{variables}} are shown as typed.
+ * placed at x/y (in dots) times the scale. It pictures templates, so the known
+ * {{variables}} are shown with example values (see utils/templateSamples).
  */
 export function LabelPreview({ elements, labelWidth, labelHeight, scale }: Props) {
+  const samples = templateSamples(elements);
   return (
     <div style={{
       position: 'relative',
@@ -47,7 +54,7 @@ export function LabelPreview({ elements, labelWidth, labelHeight, scale }: Props
     }}>
       {elements.map(element => (
         <div key={element.id} style={{ position: 'absolute', left: element.x * scale, top: element.y * scale }}>
-          {drawElement(element, scale)}
+          {drawElement(element, scale, samples)}
         </div>
       ))}
     </div>
