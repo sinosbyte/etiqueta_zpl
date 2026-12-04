@@ -1,5 +1,6 @@
 import { apiFetch } from './apiClient';
 import type { MessageKey } from '../i18n';
+import { formatDay } from './companyAccess';
 
 // The audit log (O6, etapa 2): who did what and when. The server decides what each administrator may see; this only
 // asks and turns each event into a sentence.
@@ -18,7 +19,7 @@ export interface AuditItem {
 export const AUDIT_GROUPS: { group: MessageKey; actions: string[] }[] = [
   { group: 'audit.group.users', actions: ['user.created', 'user.role_changed', 'user.deactivated', 'user.reactivated', 'user.email_changed', 'user.password_reset', 'user.deleted'] },
   { group: 'audit.group.account', actions: ['account.password_changed', 'account.email_changed'] },
-  { group: 'audit.group.companies', actions: ['company.created', 'company.signed_up', 'company.renamed', 'company.deactivated', 'company.reactivated', 'company.deleted'] },
+  { group: 'audit.group.companies', actions: ['company.created', 'company.signed_up', 'company.renamed', 'company.deactivated', 'company.reactivated', 'company.deleted', 'company.access_expiry_changed'] },
   { group: 'audit.group.tokens', actions: ['token.created', 'token.revoked', 'token.deleted'] },
   { group: 'audit.group.designs', actions: ['design.renamed', 'design.deleted'] },
   { group: 'audit.group.templates', actions: ['template.created', 'template.updated', 'template.deleted'] },
@@ -77,6 +78,10 @@ export function auditDetail(item: AuditItem, t: Translate): string | null {
   }
   if (item.action === 'company.deleted' && typeof d.users === 'number') {
     return t('audit.detail.companyDeleted', { users: d.users, designs: Number(d.designs ?? 0) });
+  }
+  if (item.action === 'company.access_expiry_changed') {
+    const day = (v: unknown) => (typeof v === 'string' ? formatDay(v) : t('admin.access.none'));
+    return t('audit.detail.accessExpiry', { from: day(d.from), to: day(d.to) });
   }
   if (item.action === 'user.created' && d.role !== undefined) return t('audit.detail.asRole', { role: roleName(t, d.role) });
   return null;

@@ -30,6 +30,7 @@ import { HelpPage } from './pages/HelpPage';
 import { AdminPage } from './pages/AdminPage';
 import { AccountPage, ChangePasswordPage } from './pages/AccountPage';
 import { PlatformPage } from './pages/PlatformPage';
+import { AccessExpiredPage } from './pages/AccessExpiredPage';
 import { useTemplateEditStore } from './store/useTemplateEditStore';
 import { useAccountStore } from './store/useAccountStore';
 import { TutorialDialog } from './components/TutorialDialog';
@@ -43,7 +44,7 @@ export default function App() {
   const { token } = useAuthStore();
   const { showSaveModal } = useDesignsStore();
   const currentView = useView();
-  const { me, mustChangePassword, load: loadAccount, clear: clearAccount } = useAccountStore();
+  const { me, mustChangePassword, accessExpired, load: loadAccount, clear: clearAccount } = useAccountStore();
   // The Sinosbyte administrators live in their console (Fase 06, etapa 3); the editor is theirs only for a template
   const platform = me?.role === 'platform_admin';
   const editingTemplate = useTemplateEditStore(s => s.active);
@@ -76,15 +77,17 @@ export default function App() {
   // First access: the tutorial opens by itself once, in the editor, and never again on its own in this browser
   // (not while a temporary password must be changed: that screen comes first)
   useEffect(() => {
-    if (mustChangePassword || (token && !me)) return;
+    if (mustChangePassword || accessExpired || (token && !me)) return;
     if (shouldAutoOpen({ loggedIn: !!token, view: currentView, seen: tutorialSeen() })) openTutorial();
-  }, [token, me, mustChangePassword, currentView, openTutorial]);
+  }, [token, me, mustChangePassword, accessExpired, currentView, openTutorial]);
 
   let content: React.ReactNode;
   if (!token) {
     content = currentView === 'signup' ? <SignUpPage /> : <LoginPage />;
   } else if (mustChangePassword) {
     content = <ChangePasswordPage />;
+  } else if (accessExpired) {
+    content = <AccessExpiredPage />;
   } else if (platform && (currentView === 'platform' || currentView === 'admin' || currentView === 'templates')) {
     content = <PlatformPage initialTab={currentView === 'admin' ? 'users' : currentView === 'templates' ? 'templates' : 'companies'} />;
   } else if (currentView === 'admin') {

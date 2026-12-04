@@ -1,4 +1,4 @@
-import { pgTable, serial, bigserial, smallint, text, integer, timestamp, unique, jsonb, index, boolean, uuid, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, serial, bigserial, smallint, text, integer, timestamp, unique, jsonb, index, boolean, uuid, uniqueIndex, date } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type { PagesConfig } from '../zpl/types';
 
@@ -10,6 +10,8 @@ export const companiesTable = pgTable('companies', {
   active: boolean('active').notNull().default(true),
   // The company of the Sinosbyte administrators (0014): no designs, no tokens, never listed among the clients
   isPlatform: boolean('is_platform').notNull().default(false),
+  // Last day the company may use the application (0017), as YYYY-MM-DD; NULL = no date, never blocked
+  accessExpiresOn: date('access_expires_on', { mode: 'string' }),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 

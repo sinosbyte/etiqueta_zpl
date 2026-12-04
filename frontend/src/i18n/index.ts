@@ -83,6 +83,7 @@ const API_MESSAGES: Record<string, MessageKey> = {
   'The new password must be different': 'api.samePassword',
   'Account disabled': 'api.accountDisabled',
   'Password change required': 'api.passwordChangeRequired',
+  'Company access period has expired': 'api.accessExpired',
   'Only the creator or an administrator can delete this design': 'api.deleteNotAllowed',
   'Invalid username or password': 'api.badCredentials',
   'No refresh token': 'api.noRefreshToken',

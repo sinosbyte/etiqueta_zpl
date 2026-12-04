@@ -12,7 +12,7 @@ export interface Me {
   email: string | null;
   role: Role;
   /** isPlatform: the company of the Sinosbyte administrators (Fase 06): no designs, no tokens */
-  company: { id: number; name: string; isPlatform?: boolean };
+  company: { id: number; name: string; isPlatform?: boolean; accessExpired?: boolean };
   mustChangePassword: boolean;
 }
 
@@ -34,7 +34,14 @@ export interface CompanySummary {
   createdAt: string;
   userCount: number;
   designCount: number;
+  /** Last day of access (YYYY-MM-DD) or null, and what it means today (said by the server) */
+  accessExpiresOn: string | null;
+  accessStatus: AccessStatus;
+  /** Registered itself on the sign-up page */
+  selfSignedUp: boolean;
 }
+
+export type AccessStatus = 'none' | 'active' | 'expired';
 
 /** A password made by the server for a new or reset user: shown once, never again */
 export interface WithTemporaryPassword { temporaryPassword: string }
@@ -70,7 +77,7 @@ export const listCompanies = () => apiFetch<{ items: CompanySummary[] }>('/api/c
 export const createCompany = (input: { name: string; admin: { username: string; email: string } }) =>
   apiFetch<{ company: CompanySummary; user: UserSummary } & WithTemporaryPassword>('/api/companies', json('POST', input));
 
-export const updateCompany = (id: number, changes: { name?: string; active?: boolean }) =>
+export const updateCompany = (id: number, changes: { name?: string; active?: boolean; accessExpiresOn?: string | null }) =>
   apiFetch<CompanySummary>(`/api/companies/${id}`, json('PATCH', changes));
 
 /** Deletes a deactivated user for good (O7): the designs they created stay in the company */
