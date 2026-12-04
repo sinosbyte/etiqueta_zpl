@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   isAdmin, listTemplates, getTemplate, createTemplate, updateTemplate, deleteTemplate,
 } from '../templates/templatesService';
-import { ElementSchema, PagesConfigSchema } from '../zpl/schema';
+import { ElementsSchema, PagesConfigSchema } from '../zpl/schema';
 import { TEMPLATE_CATEGORIES } from '../templates/categories';
 
 export const templatesRouter = Router();
@@ -12,7 +12,7 @@ const IdParam = z.coerce.number().int().positive();
 
 const PayloadFields = z.object({
   zpl: z.string().min(1),
-  elements: z.array(ElementSchema),
+  elements: ElementsSchema,
   labelWidth: z.number().positive(),
   labelHeight: z.number().positive(),
   // Templates have one page in this version: the field is only accepted to be able to refuse a design of

@@ -4,6 +4,9 @@ import { Element } from './types';
 // with ^GB lines and ^FD cells, and these numbers decide where.
 export const TABLE_MAX_COLUMNS = 12;
 export const TABLE_MAX_CAPACITY = 50;        // records a table holds on one label
+// Limits of one request: the generator's work grows with them, not with the size of the body
+export const MAX_ELEMENTS = 2000;
+export const MAX_TABLE_CELLS = 5000;         // cells of all the tables together
 export const TABLE_MIN_ROW_HEIGHT = 8;
 export const TABLE_MAX_ROW_HEIGHT = 2000;
 export const TABLE_DEFAULT_ROW_HEIGHT = 40;
@@ -50,6 +53,15 @@ export function tableGeometry(el: Element): TableGeometry | null {
     colX,
     colW,
   };
+}
+
+/** The cells all the tables of these elements print, header rows included. */
+export function tableCells(elements: Pick<Element, 'type' | 'columns' | 'rowsPerPage' | 'headerRow'>[]): number {
+  return elements.reduce((total, el) => {
+    if (el.type !== 'table' || !el.columns) return total;
+    const rows = Math.max(1, whole(el.rowsPerPage, 1)) + ((el.headerRow ?? true) ? 1 : 0);
+    return total + el.columns.length * rows;
+  }, 0);
 }
 
 /**

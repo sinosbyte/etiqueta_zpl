@@ -6,7 +6,7 @@ import { encodeHexUtf8 } from './hexText';
 import {
   DATAMATRIX_DEFAULT_MODULE, DATAMATRIX_MAX_MODULE, DATAMATRIX_MIN_MODULE, DATAMATRIX_SIZES,
 } from './datamatrix';
-import { TABLE_DEFAULT_BORDER, TABLE_DEFAULT_FONT_SIZE, TABLE_DEFAULT_PADDING, tableGeometry, tableSlotName } from './table';
+import { TABLE_DEFAULT_BORDER, TABLE_DEFAULT_FONT_SIZE, TABLE_DEFAULT_PADDING, TABLE_MAX_COLUMNS, tableGeometry, tableSlotName } from './table';
 
 // Field data emitted into ^FD. Dynamic elements emit a {{variableName}}
 // placeholder for the API caller to substitute; others emit their value.
@@ -26,7 +26,7 @@ const yn = (flag: boolean): string => (flag ? 'Y' : 'N');
 function tableLines(el: Element): string[] {
   const g = tableGeometry(el);
   const columns = el.columns ?? [];
-  if (!g) return [];
+  if (!g || columns.length > TABLE_MAX_COLUMNS) return [];
 
   const lines: string[] = [];
   const border = Math.max(0, Math.round(el.thickness ?? TABLE_DEFAULT_BORDER));

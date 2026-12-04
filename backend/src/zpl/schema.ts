@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { DATAMATRIX_MAX_MODULE, DATAMATRIX_MIN_MODULE, DATAMATRIX_SIZES } from './datamatrix';
 import {
-  TABLE_FIELD_PATTERN, TABLE_MAX_CAPACITY, TABLE_MAX_COLUMNS, TABLE_MAX_ROW_HEIGHT, TABLE_MIN_ROW_HEIGHT,
+  MAX_ELEMENTS, MAX_TABLE_CELLS, tableCells, TABLE_FIELD_PATTERN, TABLE_MAX_CAPACITY, TABLE_MAX_COLUMNS, TABLE_MAX_ROW_HEIGHT, TABLE_MIN_ROW_HEIGHT,
 } from './table';
 
 /** One column of a table element. */
@@ -76,6 +76,11 @@ export const ElementSchema = z.object({
 });
 
 export type ElementInput = z.infer<typeof ElementSchema>;
+
+/** The elements of a design, as every route receives them: bounded in number and in table cells. */
+export const ElementsSchema = z.array(ElementSchema)
+  .max(MAX_ELEMENTS, `Too many elements (at most ${MAX_ELEMENTS})`)
+  .refine(elements => tableCells(elements) <= MAX_TABLE_CELLS, `Too many table cells (at most ${MAX_TABLE_CELLS})`);
 
 /** Values of {{variables}}, or one record of a table: names as in the ZPL, a bounded number of short values. */
 export const ValuesSchema = z.record(z.string().regex(/^[A-Za-z0-9_]{1,60}$/), z.string().max(255))
