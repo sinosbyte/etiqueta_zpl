@@ -266,6 +266,7 @@ function PreviewSection({ maximized }: { maximized: boolean }) {
         )}
       </div>
 
+      <p style={note} data-testid="pv-service-note">{t('pv.external')}</p>
       <LabelaryNotice />
       {!result && sim.status !== 'error' && <p style={note} data-testid="pv-intro">{t('pv.intro')}</p>}
       {sim.status === 'error' && <p role="alert" style={{ ...note, color: WARN }}>{t('sim.error', { message: sim.error })}</p>}

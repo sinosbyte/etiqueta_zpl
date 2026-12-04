@@ -62,12 +62,17 @@ export async function previewZpl(zpl: string, labelWidth: number, labelHeight: n
 
 export type ExportFormat = 'png' | 'pdf' | 'epl' | 'zpl';
 
+/** Whether making this format sends the label to the outside rendering service. The ZPL is already here. */
+export const usesRenderService = (format: ExportFormat): boolean => format !== 'zpl';
+
 export async function exportZpl(
   zpl: string,
   labelWidth: number,
   labelHeight: number,
   format: ExportFormat,
 ): Promise<Blob> {
+  // The label's own ZPL is downloaded as it is: nothing leaves the browser
+  if (!usesRenderService(format)) return new Blob([zpl], { type: 'text/plain;charset=utf-8' });
   return apiFetchBlob('/api/export', {
     method: 'POST',
     body: JSON.stringify({ zpl, labelWidth, labelHeight, format }),

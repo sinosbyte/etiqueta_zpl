@@ -117,7 +117,8 @@ const ptBR: HelpContent = {
   faq: [
     { q: 'Fechei a página sem querer. Perdi meu trabalho?', a: 'Só o que não foi salvo. Quando há mudanças sem salvar, o navegador pergunta antes de fechar a página. Salve com frequência.' },
     { q: 'Posso usar um modelo pronto e mudar tudo?', a: 'Pode. O modelo abre como um design novo, que é seu, e o original continua igual para todo mundo.' },
-    { q: 'A pré-visualização não aparece. O que faço?', a: 'Ela depende da internet e de um serviço externo, que às vezes fica indisponível ou atinge o limite do dia. Edição, salvamento e exportação continuam funcionando; tente pré-visualizar de novo mais tarde.' },
+    { q: 'A pré-visualização não aparece. O que faço?', a: 'Ela depende da internet e de um serviço externo, que às vezes fica indisponível ou atinge o limite do dia. A edição e o salvamento continuam funcionando, mas a exportação de imagem e de PDF também depende desse serviço; tente de novo mais tarde.' },
+    { q: 'O conteúdo das minhas etiquetas sai do sistema?', a: 'Sim, quando você pré-visualiza ou exporta uma imagem ou um PDF: o conteúdo da etiqueta, com os valores de teste e as imagens, é enviado a um serviço externo que desenha a figura. Desenhar e salvar não envia nada a ele.' },
     { q: 'Quantas páginas uma etiqueta pode ter?', a: 'Duas no modelo. A segunda se repete quantas vezes forem necessárias para listar todos os itens da tabela.' },
     { q: 'O elemento está com uma caixa tracejada. É erro?', a: 'É um aviso. Tracejado âmbar quer dizer que o elemento passa da borda da etiqueta. Tracejado vermelho em um código de barras quer dizer que ele pode ficar por cima de outro elemento. Você decide se ajusta.' },
     { q: 'Como meu design chega ao SAP?', a: 'Depois de salvar, o design pode ser capturado pelo SAP. Quem cuida do SAP faz essa captura, e depois a etiqueta já pode ser escolhida pelo nome na impressão.' },
@@ -233,7 +234,8 @@ const en: HelpContent = {
   faq: [
     { q: 'I closed the page by accident. Did I lose my work?', a: 'Only what was not saved. When there are unsaved changes, the browser asks before closing the page. Save often.' },
     { q: 'Can I use a ready-made template and change everything?', a: 'Yes. The template opens as a new design, which is yours, and the original stays the same for everyone.' },
-    { q: 'The preview does not show up. What do I do?', a: 'It depends on the internet and on an outside service, which is sometimes unavailable or reaches its daily limit. Editing, saving and exporting keep working; try the preview again later.' },
+    { q: 'The preview does not show up. What do I do?', a: 'It depends on the internet and on an outside service, which is sometimes unavailable or reaches its daily limit. Editing and saving keep working, but exporting a picture or a PDF depends on that service too; try again later.' },
+    { q: 'Does the content of my labels leave the system?', a: 'Yes, when you preview or export a picture or a PDF: the content of the label, with the test values and the pictures, is sent to an outside service that draws it. Drawing and saving send nothing to it.' },
     { q: 'How many pages can a label have?', a: 'Two in the template. The second one repeats as many times as needed to list all the items of the table.' },
     { q: 'An element has a dashed box. Is that an error?', a: 'It is a warning. Amber dashes mean the element goes past the edge of the label. Red dashes on a barcode mean it may end up over another element. You decide whether to adjust it.' },
     { q: 'How does my design get to SAP?', a: 'After saving, the design can be captured by SAP. Whoever looks after SAP does the capture, and then the label can be picked by name when printing.' },

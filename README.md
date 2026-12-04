@@ -227,7 +227,8 @@ Any element may add `^FR` (reverse print).
 ## Preview, export and the Labelary quota
 
 The preview and the PNG/PDF/EPL exports are rendered by the public [Labelary](http://labelary.com/service.html)
-service, called **from the backend** (`POST /api/preview`, `POST /api/export`). The ZPL leaves the server to do it.
+service, called **from the backend** (`POST /api/preview`, `POST /api/export`). The ZPL leaves the server to do it, and
+the screens say so. Downloading the ZPL itself does not use the service.
 
 Every user shares the server's address at Labelary, whose free plan allows 3 requests a second and 5,000 a day, so the
 server keeps its own limits:
@@ -270,12 +271,15 @@ server keeps its own limits:
 | `PORT` | No | `3001` | Port of the Express server |
 | `FRONTEND_URL` | No | `http://localhost:5173` | Allowed origin (CORS and the CSRF check). In production, the address users open |
 | `NODE_ENV` | No | `development` | `production` in the Docker image (serves the built frontend) |
-| `LABELARY_BASE_URL` | No | the public API (8 dpmm) | Labelary endpoint |
+| `LABELARY_BASE_URL` | No | the public API (8 dpmm) | Labelary endpoint. Paid plan or own server: the same path on that host |
+| `LABELARY_PLAN_DAILY_LIMIT` | No | `5000` | What the plan allows in a day. Above 5,000 needs a `LABELARY_BASE_URL` that is not the public one |
+| `LABELARY_API_KEY` | No | — | Key of a paid plan; needs the HTTPS host of the plan. Never commit it |
+| `LABELARY_API_KEY_HEADER` | No | `X-API-Key` | Header that carries the key: check it against the instructions sent with the plan |
 | `LABELARY_TIMEOUT_MS` | No | `10000` | Timeout of a request to Labelary |
 | `LABELARY_RATE_PER_SECOND` / `LABELARY_CONCURRENCY` | No | `2` / `2` | Pace of the global queue |
 | `LABELARY_QUEUE_MAX_WAIT_MS` | No | `30000` | Longest wait in the queue before "busy" |
 | `LABELARY_MAX_QUEUED_PER_USER` / `LABELARY_MAX_QUEUED` | No | `100` / `1000` | Queue size per user and in total |
-| `LABELARY_DAILY_LIMIT` | No | `4000` | Requests in any 24 hours, all users (1 to 5,000; a wrong value stops the server with a message) |
+| `LABELARY_DAILY_LIMIT` | No | 80% of the plan (`4000`) | Requests in any 24 hours, all users (1 to the limit of the plan; a wrong value stops the server with a message) |
 | `LABELARY_LOW_THRESHOLD` | No | 10% of the limit | At or below this the state is "low" |
 
 ---
