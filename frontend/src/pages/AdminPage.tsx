@@ -3,6 +3,8 @@ import { useT } from '../i18n';
 import { PageHeader } from './AccountPage';
 import { TemporaryPassword } from '../components/TemporaryPassword';
 import { AuditPanel } from '../components/AuditPanel';
+import { AccessExpiryDialog } from '../components/AccessExpiryDialog';
+import { accessKey, createdDay, formatDay } from '../utils/companyAccess';
 import { useAccountStore } from '../store/useAccountStore';
 import { askConfirm } from '../store/useDialogStore';
 import { toast } from '../store/useToastStore';
@@ -19,6 +21,9 @@ const card: React.CSSProperties = { background: 'var(--chrome-surface)', border:
 const th: React.CSSProperties = { textAlign: 'left', fontSize: 11, fontWeight: 500, color: 'var(--chrome-text-faint)', padding: '6px 8px', borderBottom: '1px solid var(--chrome-border)' };
 const td: React.CSSProperties = { fontSize: 13, color: 'var(--chrome-text)', padding: '8px', borderBottom: '1px solid var(--chrome-border)', verticalAlign: 'middle' };
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+/** What deserves attention without being an error: a company whose access never ends */
+const warn: React.CSSProperties = { color: 'var(--status-warning)', background: 'rgba(255, 179, 64, 0.12)' };
 
 type Shown = { username: string; password: string } | null;
 
@@ -245,6 +250,8 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
   const [formError, setFormError] = useState('');
   const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
   const [deleting, setDeleting] = useState<CompanySummary | null>(null);
+  const [dating, setDating] = useState<CompanySummary | null>(null);
+  const withoutDate = companies.filter(c => c.active && c.accessStatus === 'none').length;
 
   const reload = useCallback(async () => {
     try { setCompanies(await listCompanies()); } catch (e) { toast.error(errText(e, t('api.requestFailed'))); }
@@ -288,6 +295,13 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
           onDeleted={() => { toast.success(t('admin.companyDeleted', { name: deleting.name })); setDeleting(null); void reload(); }}
         />
       )}
+      {dating && (
+        <AccessExpiryDialog
+          company={dating}
+          onClose={() => setDating(null)}
+          onSaved={() => { toast.success(t('admin.access.saved', { name: dating.name })); setDating(null); void reload(); }}
+        />
+      )}
       <form onSubmit={create} style={{ ...card, display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }} data-testid="new-company">
         <div style={{ flex: 1, minWidth: 180 }}><label style={label}>{t('admin.companyName')}</label>
           <input aria-label={t('admin.companyName')} className="chrome-input" style={{ width: '100%' }} value={form.name} maxLength={100} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
@@ -299,10 +313,15 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
         {formError && <div role="alert" style={{ width: '100%', fontSize: 12, color: 'var(--status-error)' }}>{formError}</div>}
       </form>
       <div style={card}>
+        {withoutDate > 0 && (
+          <div style={{ ...warn, fontSize: 12, padding: '8px 10px', borderRadius: 6, marginBottom: 10 }} data-testid="access-missing">
+            {t('admin.access.missing', { n: withoutDate })}
+          </div>
+        )}
         <table style={{ width: '100%', borderCollapse: 'collapse' }} data-testid="companies-table">
           <thead><tr>
             <th style={th}>{t('admin.companyName')}</th><th style={th}>{t('admin.usersCount')}</th><th style={th}>{t('admin.designsCount')}</th>
-            <th style={th}>{t('admin.status')}</th><th style={th} />
+            <th style={th}>{t('admin.status')}</th><th style={th}>{t('admin.access.column')}</th><th style={th} />
           </tr></thead>
           <tbody>
             {companies.map(c => (
@@ -315,12 +334,24 @@ export function CompaniesPanel({ onShowUsers }: { onShowUsers(id: number): void 
                       <button type="button" className="chrome-btn chrome-btn-ghost" style={{ fontSize: 12 }} onClick={() => setRenaming(null)}>{t('common.cancel')}</button>
                     </form>
                   ) : <>{c.name}{c.id === me.company.id && <span style={{ fontSize: 11, color: 'var(--chrome-text-faint)' }}> ({t('admin.yours')})</span>}</>}
+                  {c.selfSignedUp && (
+                    <div style={{ fontSize: 11, color: 'var(--chrome-text-faint)' }} data-testid={`company-signup-${c.name}`}>{t('admin.access.signedUp', { date: createdDay(c.createdAt) })}</div>
+                  )}
                 </td>
                 <td style={td}>{c.userCount}</td>
                 <td style={td}>{c.designCount}</td>
                 <td style={td}>{c.active ? t('admin.active') : t('admin.inactive')}</td>
-                <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                <td style={td}>
+                  <span data-testid={`company-access-${c.name}`} data-status={c.accessStatus} style={{
+                    display: 'inline-block', fontSize: 12, padding: '2px 8px', borderRadius: 4, whiteSpace: 'nowrap',
+                    ...(c.accessStatus === 'none' ? warn : c.accessStatus === 'expired' ? { color: 'var(--status-error)', background: 'var(--status-error-subtle)' } : {}),
+                  }}>
+                    {t(accessKey(c.accessStatus), { date: formatDay(c.accessExpiresOn) })}
+                  </span>
+                </td>
+                <td style={{ ...td, textAlign: 'right' }}>
                   <button type="button" className="chrome-btn chrome-btn-ghost" style={{ fontSize: 12 }} onClick={() => onShowUsers(c.id)}>{t('admin.showUsers')}</button>
+                  <button type="button" className="chrome-btn chrome-btn-ghost" style={{ fontSize: 12, marginLeft: 6 }} data-testid={`company-access-edit-${c.name}`} onClick={() => setDating(c)}>{t('admin.access.button')}</button>
                   <button type="button" className="chrome-btn chrome-btn-ghost" style={{ fontSize: 12, marginLeft: 6 }} onClick={() => setRenaming({ id: c.id, name: c.name })}>{t('admin.rename')}</button>
                   {c.id !== me.company.id && (c.active
                     ? <button type="button" className="chrome-btn chrome-btn-danger" style={{ fontSize: 12, marginLeft: 6 }} onClick={() => void change(c, { active: false })}>{t('admin.deactivate')}</button>

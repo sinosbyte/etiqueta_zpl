@@ -19,7 +19,7 @@ export type AuditAction =
   | 'user.password_reset' | 'user.deleted'
   | 'account.password_changed' | 'account.email_changed'
   | 'company.created' | 'company.signed_up' | 'company.renamed' | 'company.deactivated' | 'company.reactivated'
-  | 'company.deleted'
+  | 'company.deleted' | 'company.access_expiry_changed'
   | 'token.created' | 'token.revoked' | 'token.deleted'
   | 'design.renamed' | 'design.deleted'
   | 'template.created' | 'template.updated' | 'template.deleted';

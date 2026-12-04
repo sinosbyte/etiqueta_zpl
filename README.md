@@ -135,6 +135,22 @@ sees and edits them) and nothing is visible to other companies.
   be **deleted for good**: the designs they created stay in the company ("by removed user"). A deactivated company can
   be deleted for good by a Sinosbyte administrator, typing its exact name: its users, designs and tokens go with it.
 
+### Access validity of a company
+
+`companies.access_expires_on` (a date, optional) is the **last day** a company may use the application. It is set,
+changed or removed only by a Sinosbyte administrator (console, or `PATCH /api/companies/:id` with
+`{ "accessExpiresOn": "YYYY-MM-DD" | null }`); nothing sets it automatically, and a company without a date is never
+blocked.
+
+- The whole last day counts; the company is blocked from **00:00 of the following day in `America/Sao_Paulo`**, whatever
+  the time zone of the server (the rule is in `backend/src/auth/companyAccess.ts`).
+- The server checks it on every request, for sessions and integration tokens, using the company of the user or token in
+  the database. A blocked call answers **403** `{ "error": "Company access period has expired", "code": "company-access-expired" }`.
+- Sign-in, refresh, sign-out, the change of the own password and `GET /api/me` (which says `company.accessExpired`)
+  keep answering, so the screen can explain; everything else is refused.
+- Nothing is deleted, deactivated or revoked: extending or removing the date gives the access back at once.
+- Every change is written to the audit log (`company.access_expiry_changed`, previous and new date).
+
 ---
 
 ## Integration with SAP
@@ -148,6 +164,8 @@ The SAP side (ABAP) is not in this repository. What the web side offers:
   it may only `GET /api/designs*` and `GET /api/templates*`; anything else answers 403.
 - It is sent as `Authorization: Bearer zpd_…` or as the **password of an HTTP Basic header**, which is how an SAP HTTP
   destination (SM59, type G) sends it. The user name of the Basic header is ignored.
+- When the access period of the company is over, the token is kept but its calls answer 403 (see above), so nothing new
+  can be captured until the date is extended. What the SAP already captured keeps printing.
 - The SAP captures the ZPL of each design version (lines of at most 255 characters; logos are wrapped at 200) and
   prints it later from its own tables, without calling the web.
 
@@ -302,7 +320,7 @@ All routes answer JSON; errors are `{ "error": "<message in English>" }` (the fr
 | `GET` / `POST` / `PATCH` | `/api/users[/:id]` | Users of a company: company administrators (own company) and Sinosbyte administrators (only the administrators of a company) |
 | `DELETE` | `/api/users/:id` | Delete a **deactivated** user for good |
 | `POST` | `/api/users/:id/reset-password` | New temporary password, shown once |
-| `GET` / `POST` / `PATCH` | `/api/companies[/:id]` | Companies: Sinosbyte administrators only |
+| `GET` / `POST` / `PATCH` | `/api/companies[/:id]` | Companies (`PATCH`: `name`, `active`, `accessExpiresOn`): Sinosbyte administrators only |
 | `DELETE` | `/api/companies/:id` | Delete a **deactivated** company for good; body `{ "confirmName": "<exact name>" }` |
 | `GET` / `POST` | `/api/tokens` | Integration tokens of the company (company administrators); the token itself is returned only on creation |
 | `DELETE` | `/api/tokens/:id` | Revoke (it stays in the list) |

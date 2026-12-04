@@ -4,6 +4,7 @@ import { getDb } from '../db/database';
 import { apiTokensTable, usersTable, companiesTable } from '../db/schema';
 import { JWT_SECRET } from '../config';
 import { recordAudit } from '../audit/auditService';
+import { isAccessExpired } from '../auth/companyAccess';
 
 /** Every integration token starts with this, so it is easy to recognise (and to scan for in leaks). */
 export const TOKEN_PREFIX = 'zpd_';
@@ -37,6 +38,8 @@ export interface TokenSummary {
 export interface TokenOwner {
   tokenId: number;
   companyId: number;
+  /** Present only when the access period of the company is over: the token is valid, but the company may not use it */
+  accessExpired?: true;
 }
 
 // Tokens are 256 random bits, so a fast keyed hash is the right tool (a slow password hash adds nothing).
@@ -162,6 +165,8 @@ export async function authenticateToken(raw: string): Promise<TokenOwner | null>
     id: apiTokensTable.id,
     companyId: apiTokensTable.companyId,
     companyActive: companiesTable.active,
+    companyIsPlatform: companiesTable.isPlatform,
+    accessExpiresOn: companiesTable.accessExpiresOn,
     revokedAt: apiTokensTable.revokedAt,
     expired: sql<boolean>`(${apiTokensTable.expiresAt} is not null and ${apiTokensTable.expiresAt} <= now())`,
     stale: sql<boolean>`(${apiTokensTable.lastUsedAt} is null or ${apiTokensTable.lastUsedAt} < now() - (${LAST_USED_REFRESH_MINUTES} * interval '1 minute'))`,
@@ -175,7 +180,7 @@ export async function authenticateToken(raw: string): Promise<TokenOwner | null>
   if (row.stale) {
     await db.update(apiTokensTable).set({ lastUsedAt: sql`now()` }).where(eq(apiTokensTable.id, row.id));
   }
-  return { tokenId: row.id, companyId: row.companyId };
+  return { tokenId: row.id, companyId: row.companyId, ...(isAccessExpired(row) ? { accessExpired: true as const } : {}) };
 }
 
 /**

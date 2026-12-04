@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { JwtPayload } from '../auth/authService';
 import { loadAccount, isUsable } from '../auth/account';
+import { ACCESS_EXPIRED_CODE, ACCESS_EXPIRED_ERROR, allowedWhileExpired, isAccessExpired } from '../auth/companyAccess';
 import { JWT_SECRET, JWT_ALGORITHM } from '../config';
 import { authenticateToken, parseAuthHeader } from '../tokens/tokensService';
 
@@ -11,10 +12,16 @@ const TOKEN_READ_PATH = /^\/api\/(designs|templates)(\/|$)/;
 /** While a password must be changed, only these answer (who am I, and the change itself). */
 const PASSWORD_CHANGE_PATH = /^\/api\/(me|auth\/change-password)(\/|$)/;
 
+/** The access period of the company is over: 403 and not 401, since the session or the token is good. */
+const refuseExpired = (res: Response) => { res.status(403).json({ error: ACCESS_EXPIRED_ERROR, code: ACCESS_EXPIRED_CODE }); };
+
 /**
  * Who is calling. The login token (JWT) only says which user; the role, the company and whether the user and the
  * company are active are read from the database on every request (Fase 05, etapa 3), so that deactivating someone
  * takes effect at once. If the database cannot be read the request fails (it is never let through).
+ *
+ * The access validity of the company (companyAccess.ts) is checked here too, for sessions and integration tokens, always
+ * of the company the database gives to that user or token: nothing in the request says which company is looked at.
  */
 export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
@@ -31,6 +38,10 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       }
       if (req.method !== 'GET' || !TOKEN_READ_PATH.test(path)) {
         res.status(403).json({ error: 'API tokens are read-only' });
+        return;
+      }
+      if (owner.accessExpired) {
+        refuseExpired(res);
         return;
       }
       // A token is the company's, not a person's (Fase 06): it reads the designs of its company. There is no user
@@ -62,6 +73,10 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     }
     if (account.mustChangePassword && !PASSWORD_CHANGE_PATH.test(path)) {
       res.status(403).json({ error: 'Password change required' });
+      return;
+    }
+    if (isAccessExpired(account) && !allowedWhileExpired(req.method, path)) {
+      refuseExpired(res);
       return;
     }
     req.user = {

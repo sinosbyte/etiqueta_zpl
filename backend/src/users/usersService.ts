@@ -5,6 +5,7 @@ import { getDb } from '../db/database';
 import { apiTokensTable, auditEventsTable, companiesTable, designsTable, labelaryHoldsTable, refreshTokensTable, usersTable, UserRole } from '../db/schema';
 import { RequestUser, isAdminRole } from '../auth/account';
 import { recordAudit } from '../audit/auditService';
+import { AccessStatus, accessStatus } from '../auth/companyAccess';
 
 /**
  * Administration of users and companies (Fase 05, etapa 3).
@@ -19,6 +20,7 @@ import { recordAudit } from '../audit/auditService';
  *  - Users are deactivated; a deactivated user can then be deleted for good (O7): the designs they created stay in the
  *    company with no creator, like the tokens they generated. A deactivated client company can be deleted for good by a
  *    Sinosbyte administrator, typing its name: everything of it goes (users, designs, versions, variants, tokens).
+ *  - Only a Sinosbyte administrator sets or removes the access validity of a client company (companyAccess.ts).
  *  - A new or reset password is generated here, returned once, and must be changed at the first login.
  */
 
@@ -68,6 +70,11 @@ export interface CompanySummary {
   createdAt: string;
   userCount: number;
   designCount: number;
+  /** Last day of access (YYYY-MM-DD) or null, and what it means today */
+  accessExpiresOn: string | null;
+  accessStatus: AccessStatus;
+  /** The company registered itself on the sign-up page (known while that audit record is kept: 12 months) */
+  selfSignedUp: boolean;
 }
 
 type Db = ReturnType<typeof getDb>;
@@ -301,11 +308,12 @@ export async function listCompanies(): Promise<CompanySummary[]> {
 
 async function companiesWhere(db: Db | Tx, where: ReturnType<typeof sql>): Promise<CompanySummary[]> {
   const rows = (await db.execute(sql`
-    SELECT c.id, c.name, c.active, c.created_at AS "createdAt",
+    SELECT c.id, c.name, c.active, c.created_at AS "createdAt", c.access_expires_on::text AS "accessExpiresOn",
+           EXISTS (SELECT 1 FROM audit_events a WHERE a.company_id = c.id AND a.action = 'company.signed_up') AS "selfSignedUp",
            (SELECT count(*)::int FROM users u WHERE u.company_id = c.id) AS "userCount",
            (SELECT count(*)::int FROM designs d WHERE d.company_id = c.id) AS "designCount"
       FROM companies c WHERE ${where} ORDER BY lower(c.name), c.id`)).rows as any[];
-  return rows.map(r => ({ ...r, createdAt: iso(r.createdAt) }));
+  return rows.map(r => ({ ...r, createdAt: iso(r.createdAt), accessStatus: accessStatus(r.accessExpiresOn) }));
 }
 
 /** Names are unique whatever the case; checked under a lock, since two administrators could create at once */
@@ -333,7 +341,8 @@ export async function createCompany(input: NewCompany): Promise<{ company: Compa
       await recordAudit(tx, { action: 'user.created', companyId: company.id,
         target: { type: 'user', id: user.id, name: user.username }, details: { role: user.role }, platformVisible: true });
       return {
-        company: { id: company.id, name: company.name, active: company.active, createdAt: iso(company.createdAt), userCount: 1, designCount: 0 },
+        company: { id: company.id, name: company.name, active: company.active, createdAt: iso(company.createdAt), userCount: 1, designCount: 0,
+          accessExpiresOn: null, accessStatus: 'none' as const, selfSignedUp: false },
         user: toSummary(user),
         temporaryPassword: password,
       };
@@ -375,10 +384,12 @@ export async function signUpCompany(input: SignUp): Promise<{ userId: number; us
   }
 }
 
-export interface CompanyChanges { name?: string; active?: boolean }
+export interface CompanyChanges { name?: string; active?: boolean; accessExpiresOn?: string | null }
 
 export async function updateCompany(actor: RequestUser, id: number, changes: CompanyChanges): Promise<CompanySummary> {
   return getDb().transaction(async tx => {
+    // Locked, so that two changes at once record the right "from"
+    await tx.execute(sql`SELECT id FROM companies WHERE id = ${id} FOR UPDATE`);
     const [company] = await tx.select().from(companiesTable).where(eq(companiesTable.id, id));
     if (!company || company.isPlatform) throw err.companyNotFound();
     if (changes.active === false && company.id === actor.companyId) throw err.ownCompany();
@@ -386,6 +397,7 @@ export async function updateCompany(actor: RequestUser, id: number, changes: Com
     await tx.update(companiesTable).set({
       ...(changes.name !== undefined ? { name: changes.name } : {}),
       ...(changes.active !== undefined ? { active: changes.active } : {}),
+      ...(changes.accessExpiresOn !== undefined ? { accessExpiresOn: changes.accessExpiresOn } : {}),
     }).where(eq(companiesTable.id, id));
     if (changes.active === false) await revokeCompanySessions(tx, id);
     const it = { type: 'company' as const, id, name: changes.name ?? company.name };
@@ -396,6 +408,11 @@ export async function updateCompany(actor: RequestUser, id: number, changes: Com
     if (changes.active !== undefined && changes.active !== company.active) {
       await recordAudit(tx, { action: changes.active ? 'company.reactivated' : 'company.deactivated', companyId: id,
         target: it, platformVisible: true });
+    }
+    // Sessions and tokens stay: the date is read on every request, so blocking and giving back are immediate
+    if (changes.accessExpiresOn !== undefined && changes.accessExpiresOn !== company.accessExpiresOn) {
+      await recordAudit(tx, { action: 'company.access_expiry_changed', companyId: id, target: it,
+        details: { from: company.accessExpiresOn, to: changes.accessExpiresOn }, platformVisible: true });
     }
     return (await companiesWhere(tx, sql`c.id = ${id}`))[0];
   });

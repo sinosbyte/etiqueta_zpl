@@ -120,6 +120,13 @@
       "when": 1795200000000,
       "tag": "0016_audit_events",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795286400000,
+      "tag": "0017_company_access_expiry",
+      "breakpoints": true
     }
   ]
 }

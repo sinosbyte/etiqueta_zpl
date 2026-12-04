@@ -18,6 +18,8 @@ export interface Account {
   companyIsPlatform: boolean;
   active: boolean;
   companyActive: boolean;
+  /** Last day of access of the company (YYYY-MM-DD) or null; what it means is in companyAccess.ts */
+  accessExpiresOn: string | null;
   mustChangePassword: boolean;
 }
 
@@ -44,6 +46,7 @@ export async function loadAccount(userId: number): Promise<Account | null> {
       companyIsPlatform: companiesTable.isPlatform,
       active: usersTable.active,
       companyActive: companiesTable.active,
+      accessExpiresOn: companiesTable.accessExpiresOn,
       mustChangePassword: usersTable.mustChangePassword,
     })
     .from(usersTable)

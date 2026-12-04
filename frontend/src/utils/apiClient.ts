@@ -34,6 +34,12 @@ export function registerPasswordChangeHandler(handler: () => void) {
   onPasswordChange = handler;
 }
 
+// Told when the server refuses a call because the access period of the company is over (the account store shows why)
+let onAccessExpired: (() => void) | null = null;
+export function registerAccessExpiredHandler(handler: () => void) {
+  onAccessExpired = handler;
+}
+
 /** The error of a failed answer: the text in the language on screen (with the time it is back, when it is known) and why. */
 function failure(res: Response, data: any, fallback: string): HttpError {
   const seconds = Number(res.headers.get('Retry-After'));
@@ -42,6 +48,7 @@ function failure(res: Response, data: any, fallback: string): HttpError {
   const remaining = typeof data?.remaining === 'number' ? data.remaining : undefined;
   let message = apiMessage(data?.error, fallback as any);
   if (res.status === 403 && data?.error === 'Password change required') onPasswordChange?.();
+  if (res.status === 403 && code === 'company-access-expired') onAccessExpired?.();
   // When the room for exports is all taken it says when there may be some again (it is not the quota being out)
   if (code === 'hold-capacity' && retryAt) message += ` ${t('quota.availableAt', { when: whenText(retryAt, useLangStore.getState().lang) })}`;
   if (code && QUOTA_CODES.has(code)) {

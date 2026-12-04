@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { loadAccount } from '../auth/account';
+import { isAccessExpired, isValidDay } from '../auth/companyAccess';
 import {
   UsersError, listUsers, createUser, updateUser, resetPassword, listCompanies, createCompany, updateCompany, updateOwnEmail,
   deleteUser, deleteCompany,
@@ -36,7 +37,9 @@ meRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
     if (!a) { res.status(401).json({ error: 'Account disabled' }); return; }
     res.json({
       userId: a.userId, username: a.username, email: a.email, role: a.role,
-      company: { id: a.companyId, name: a.companyName, isPlatform: a.companyIsPlatform }, mustChangePassword: a.mustChangePassword,
+      // Only of the own company, and only whether it is over (the server's clock decides, never the browser's)
+      company: { id: a.companyId, name: a.companyName, isPlatform: a.companyIsPlatform, accessExpired: isAccessExpired(a) },
+      mustChangePassword: a.mustChangePassword,
     });
   } catch (e) { next(e); }
 });
@@ -130,7 +133,9 @@ companiesRouter.post('/', async (req: Request, res: Response, next: NextFunction
   } catch (e) { fail(e, res, next); }
 });
 
-const UpdateCompany = z.object({ name: CompanyName.optional(), active: z.boolean().optional() })
+// The last day of access, or null to remove the date
+const AccessDay = z.string().refine(isValidDay, 'Invalid date').nullable();
+const UpdateCompany = z.object({ name: CompanyName.optional(), active: z.boolean().optional(), accessExpiresOn: AccessDay.optional() })
   .refine(v => Object.keys(v).length > 0, 'Nothing to change');
 
 companiesRouter.patch('/:id', async (req: Request, res: Response, next: NextFunction) => {
