@@ -6,7 +6,7 @@ import {
   createVersion, listVersions, getVersion, updateVersion,
 } from '../designs/designsService';
 import { variantsRouter } from './variants';
-import { ElementSchema, PagesConfigSchema, elementsFitPages } from '../zpl/schema';
+import { ElementsSchema, PagesConfigSchema, elementsFitPages } from '../zpl/schema';
 
 export const designsRouter = Router();
 
@@ -35,7 +35,7 @@ const SampleValuesSchema = z.record(z.string().regex(/^[A-Za-z0-9_]{1,60}$/), z.
 
 const VersionFields = z.object({
   zpl: z.string().min(1),
-  elements: z.array(ElementSchema),
+  elements: ElementsSchema,
   labelWidth: z.number().positive(),
   labelHeight: z.number().positive(),
   sampleValues: SampleValuesSchema.optional(),

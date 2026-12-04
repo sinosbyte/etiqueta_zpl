@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { generateZpl } from '../zpl/generator';
 import { parseZpl } from '../zpl/parser';
-import { ElementSchema, PagesSchema, RecordsSchema, ValuesSchema } from '../zpl/schema';
+import { ElementsSchema, PagesSchema, RecordsSchema, ValuesSchema } from '../zpl/schema';
 import { ExpandError, expandLabels } from '../zpl/pagination';
 import {
   LABELARY_BASE_URL, LABELARY_DAILY_RETRY_AFTER_MS, LABELARY_EXTERNAL_BLOCK_MAX_MS,
@@ -24,7 +24,7 @@ const dimension = z.number().positive().max(10_000);
 const GenerateSchema = z.object({
   labelWidth: dimension,
   labelHeight: dimension,
-  elements: z.array(ElementSchema),
+  elements: ElementsSchema,
   pages: PagesSchema.optional(),
 });
 
