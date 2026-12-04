@@ -5,7 +5,7 @@ import { parseZpl } from '../zpl/parser';
 import { ElementsSchema, PagesSchema, RecordsSchema, ValuesSchema } from '../zpl/schema';
 import { ExpandError, expandLabels } from '../zpl/pagination';
 import {
-  LABELARY_BASE_URL, LABELARY_DAILY_RETRY_AFTER_MS, LABELARY_EXTERNAL_BLOCK_MAX_MS,
+  LABELARY_AUTH_HEADERS, LABELARY_BASE_URL, LABELARY_DAILY_RETRY_AFTER_MS, LABELARY_EXTERNAL_BLOCK_MAX_MS,
   LABELARY_TIMEOUT_MS, MAX_ZPL_LENGTH,
 } from '../config';
 import { labelaryGate, labelaryQuota } from '../labelary';
@@ -119,7 +119,9 @@ async function callLabelary(
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': accept },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': accept, ...LABELARY_AUTH_HEADERS },
+      // A redirect would take the key to wherever it points
+      ...(Object.keys(LABELARY_AUTH_HEADERS).length > 0 && { redirect: 'error' as const }),
       body: zpl,
       signal: controller.signal,
     });

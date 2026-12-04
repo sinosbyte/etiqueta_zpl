@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useDesignerStore } from '../store/useDesignerStore';
-import { exportZpl, ExportFormat } from '../utils/zplClient';
+import { exportZpl, ExportFormat, usesRenderService } from '../utils/zplClient';
 import { useT, MessageKey } from '../i18n';
 import { isStructured } from '../utils/pages';
 import { usePanelStore } from '../store/usePanelStore';
@@ -24,10 +24,11 @@ export function ExportModal({ onClose, zplOverride }: Props) {
   const [format, setFormat] = useState<ExportFormat>('png');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  // Every format goes through the rendering service, so its state is asked for when the window opens
+  // The picture formats are made by the rendering service, so its state is asked for when the window opens
   const quota = useLabelaryStore();
   useEffect(() => { void useLabelaryStore.getState().refresh(); }, []);
-  const quotaBlocked = previewBlocked(quota);
+  const external = usesRenderService(format);
+  const quotaBlocked = external && previewBlocked(quota);
 
   const handleDownload = async () => {
     setLoading(true);
@@ -113,7 +114,11 @@ export function ExportModal({ onClose, zplOverride }: Props) {
           ))}
         </div>
 
-        <LabelaryNotice forExport />
+        <p role="note" data-testid="export-service-note" style={{ fontSize: 11, lineHeight: 1.5, margin: '0 0 8px', color: 'var(--chrome-text-muted)' }}>
+          {t(external ? 'export.external' : 'export.local')}
+        </p>
+
+        {external && <LabelaryNotice forExport />}
 
         {error && (
           <p style={{ fontSize: 11, color: 'var(--status-error)', marginBottom: 12 }}>{error}</p>

@@ -37,6 +37,12 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       PORT: "3001"
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3001}
+      # Rendering service (see README). Empty = the public free service
+      LABELARY_BASE_URL: ${LABELARY_BASE_URL:-}
+      LABELARY_PLAN_DAILY_LIMIT: ${LABELARY_PLAN_DAILY_LIMIT:-}
+      LABELARY_API_KEY: ${LABELARY_API_KEY:-}
+      LABELARY_API_KEY_HEADER: ${LABELARY_API_KEY_HEADER:-}
+      LABELARY_RATE_PER_SECOND: ${LABELARY_RATE_PER_SECOND:-}
     ports:
       - "3001:3001"
     depends_on:

@@ -6,7 +6,7 @@
  * dev-only conveniences (permissive CORS, verbose errors) are gated on
  * NODE_ENV in exactly one place.
  */
-import { readLabelaryLimits } from './labelaryConfig';
+import { readLabelaryLimits, readLabelaryService } from './labelaryConfig';
 
 export const NODE_ENV = process.env.NODE_ENV ?? 'development';
 export const isProduction = NODE_ENV === 'production';
@@ -70,8 +70,13 @@ const envNumber = (name: string, fallback: number): number => {
 /** Timeout (ms) for outbound requests to the Labelary API. */
 export const LABELARY_TIMEOUT_MS = envNumber('LABELARY_TIMEOUT_MS', 10_000);
 
-/** Base URL of the Labelary rendering API (HTTPS). Overridable for tests and for the private host of a paid plan. */
-export const LABELARY_BASE_URL = process.env.LABELARY_BASE_URL || 'https://api.labelary.com/v1/printers/8dpmm/labels';
+const LABELARY_SERVICE = readLabelaryService(process.env);
+
+/** Base URL of the Labelary rendering API. Overridable for tests, for the host of a paid plan and for an own server. */
+export const LABELARY_BASE_URL = LABELARY_SERVICE.baseUrl;
+
+/** The header with the key of a paid plan (LABELARY_API_KEY); empty without one. */
+export const LABELARY_AUTH_HEADERS = LABELARY_SERVICE.headers;
 
 // The gate in front of Labelary (see labelary/gate.ts). The public service allows 3 requests a second and 5,000 a day
 // from one address, and every user of this server shares that address, so the server paces itself below it.
@@ -101,7 +106,7 @@ export const LABELARY_MAX_QUEUED = positive('LABELARY_MAX_QUEUED', 1000);
 // Checked when the application starts (see labelaryConfig.ts): a value that is set and wrong stops it, with a message.
 const LABELARY_LIMITS = readLabelaryLimits(process.env);
 
-/** Requests the server may send to the service in any 24 hours, all users together (1 to 5,000; default 4,000). */
+/** Requests the server may send to the service in any 24 hours, all users together (up to the plan; 80% of it unless set). */
 export const LABELARY_DAILY_LIMIT = LABELARY_LIMITS.dailyLimit;
 
 /** At or below this many requests left the state is 'low' (0 to the limit; 10% of the limit unless set). */

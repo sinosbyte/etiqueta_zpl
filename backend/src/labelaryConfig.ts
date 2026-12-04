@@ -7,9 +7,14 @@
  * variable that is not set takes its default.
  */
 
-/** What the public service allows in a day (labelary.com/service.html, free plan). The limit of the server never goes above it. */
+/** What the public service allows in a day (labelary.com/service.html, free plan). Without another plan, the limit of the server never goes above it. */
 export const OFFICIAL_DAILY_LIMIT = 5_000;
-/** The default: 80% of the official limit. The rest covers what the service does not document (see config.ts). */
+/** The address of the public, free service. A paid plan and an own (on-premise) server have another host. */
+export const PUBLIC_BASE_URL = 'https://api.labelary.com/v1/printers/8dpmm/labels';
+/** The header that carries the key of a paid plan, unless LABELARY_API_KEY_HEADER says another. */
+export const DEFAULT_API_KEY_HEADER = 'X-API-Key';
+const MAX_PLAN_DAILY_LIMIT = 10_000_000;
+/** The default on the free plan: 80% of the official limit. */
 export const DEFAULT_DAILY_LIMIT = 4_000;
 /**
  * The most room that may be held at once for mass exports, all users together (30% of the default limit). It is FIXED:
@@ -39,8 +44,51 @@ function readInteger(env: NodeJS.ProcessEnv, name: string, min: number, max: num
   return n;
 }
 
+export interface LabelaryService {
+  baseUrl: string;
+  planDailyLimit: number;                // what the plan in use allows in a day
+  headers: Record<string, string>;       // the key of a paid plan; empty without one
+}
+
+// An empty variable is "not set" here: that is what a compose file passes for a variable nobody filled in
+const filled = (env: NodeJS.ProcessEnv, name: string): string | undefined => env[name]?.trim() || undefined;
+
+/**
+ * Which service is used: the public free one, a paid plan (its own host and a key) or an own server. What is set and
+ * does not fit stops the start-up. The messages never show the key.
+ */
+export function readLabelaryService(env: NodeJS.ProcessEnv = process.env): LabelaryService {
+  const baseUrl = filled(env, 'LABELARY_BASE_URL') ?? PUBLIC_BASE_URL;
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    throw new Error(`LABELARY_BASE_URL must be an address, and it is ${JSON.stringify(baseUrl)}`);
+  }
+  const isPublic = url.hostname.toLowerCase() === new URL(PUBLIC_BASE_URL).hostname;
+
+  const planDailyLimit = filled(env, 'LABELARY_PLAN_DAILY_LIMIT') === undefined
+    ? OFFICIAL_DAILY_LIMIT
+    : readInteger(env, 'LABELARY_PLAN_DAILY_LIMIT', 1, MAX_PLAN_DAILY_LIMIT)!;
+  if (isPublic && planDailyLimit > OFFICIAL_DAILY_LIMIT) {
+    throw new Error(`LABELARY_PLAN_DAILY_LIMIT above ${OFFICIAL_DAILY_LIMIT} needs LABELARY_BASE_URL with the host of the paid plan or of an own server`);
+  }
+
+  const key = filled(env, 'LABELARY_API_KEY');
+  if (key === undefined) return { baseUrl, planDailyLimit, headers: {} };
+  if (isPublic || url.protocol !== 'https:') {
+    throw new Error('LABELARY_API_KEY needs LABELARY_BASE_URL with the HTTPS host of the paid plan');
+  }
+  if (!/^[\x21-\x7e]+$/.test(key)) throw new Error('LABELARY_API_KEY has spaces or characters a header cannot carry');
+  const name = filled(env, 'LABELARY_API_KEY_HEADER') ?? DEFAULT_API_KEY_HEADER;
+  if (!/^[A-Za-z0-9-]+$/.test(name)) throw new Error(`LABELARY_API_KEY_HEADER must be the name of a header, and it is ${JSON.stringify(name)}`);
+  return { baseUrl, planDailyLimit, headers: { [name]: key } };
+}
+
 export function readLabelaryLimits(env: NodeJS.ProcessEnv = process.env): LabelaryLimits {
-  const dailyLimit = readInteger(env, 'LABELARY_DAILY_LIMIT', 1, OFFICIAL_DAILY_LIMIT) ?? DEFAULT_DAILY_LIMIT;
+  const { planDailyLimit } = readLabelaryService(env);
+  // 80% of what the plan allows: the rest covers what the service does not document (see config.ts)
+  const dailyLimit = readInteger(env, 'LABELARY_DAILY_LIMIT', 1, planDailyLimit) ?? Math.max(1, Math.floor(planDailyLimit * 0.8));
   const lowThreshold = readInteger(env, 'LABELARY_LOW_THRESHOLD', 0, dailyLimit)
     ?? Math.min(dailyLimit, Math.max(1, Math.ceil(dailyLimit * 0.1)));
   // Not read from the environment: min(1,200, daily limit), and one user never more than 600 of it
