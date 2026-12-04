@@ -6,6 +6,7 @@ import { t, useT } from '../i18n';
 import { confirmDiscardChanges } from '../hooks/useUnsavedChanges';
 import { askConfirm } from '../store/useDialogStore';
 import { LanguageSelect } from '../components/LanguageSelect';
+import { TrashIcon } from '../components/TrashIcon';
 import { useAccountStore } from '../store/useAccountStore';
 import { canDeleteDesign } from '../utils/designsList';
 import { toast } from '../store/useToastStore';
@@ -164,34 +165,39 @@ function DesignCard({ design, onOpen, onDelete, onDuplicate, canDelete, onLoadVe
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
+      {/* Two lines, so the three buttons never leave a narrow card: open on top; duplicate and the bin below */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 'auto' }} data-testid="design-actions">
         <button
           onClick={onOpen}
           className="chrome-btn chrome-btn-primary"
-          style={{ flex: 1, justifyContent: 'center', fontSize: 12 }}
+          style={{ justifyContent: 'center', fontSize: 12 }}
         >
           {t('designs.openLatest')}
         </button>
-        <button
-          onClick={onDuplicate}
-          className="chrome-btn chrome-btn-ghost"
-          title={t('designs.duplicateTitle')}
-          data-testid="design-duplicate"
-          style={{ fontSize: 12, padding: '4px 10px' }}
-        >
-          {t('designs.duplicate')}
-        </button>
-        {/* The server refuses it to the others: only who created it or an administrator sees the button */}
-        {canDelete && (
+        <div style={{ display: 'flex', gap: 6 }}>
           <button
-            onClick={onDelete}
-            className="chrome-btn chrome-btn-danger"
-            data-testid="design-delete"
-            style={{ fontSize: 12, padding: '4px 10px' }}
+            onClick={onDuplicate}
+            className="chrome-btn chrome-btn-ghost"
+            title={t('designs.duplicateTitle')}
+            data-testid="design-duplicate"
+            style={{ flex: 1, minWidth: 0, justifyContent: 'center', fontSize: 12, padding: '4px 10px' }}
           >
-            {t('panel.delete')}
+            {t('designs.duplicate')}
           </button>
-        )}
+          {/* The server refuses it to the others: only who created it or an administrator sees the button */}
+          {canDelete && (
+            <button
+              onClick={onDelete}
+              className="chrome-btn chrome-btn-danger"
+              data-testid="design-delete"
+              title={t('designs.deleteTitle')}
+              aria-label={t('designs.deleteTitle')}
+              style={{ padding: '4px 8px' }}
+            >
+              <TrashIcon />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
