@@ -254,7 +254,14 @@ server keeps its own limits:
 - Passwords: bcrypt (cost 10), 8 to 72 characters.
 - Rate limits (per IP unless said otherwise): sign-in 10 failures / 15 min per IP and user (100 per IP), self-service
   sign-up 10 / hour, refresh 60 / 15 min, password change 20 / 15 min, ZPL and preview routes 60 / min, designs and
-  templates 300 / min, users, companies and tokens 60 / min.
+  templates 300 / min, users, companies and tokens 60 / min, e-mail requests 10 / hour (and 5 / hour per address for
+  a reset), e-mail links 30 / 15 min.
+- **E-mail (optional):** with the `MAIL_*` settings the server sends a link to confirm the e-mail (at sign-up, at a
+  change of e-mail, or when asked) and, for a **confirmed** e-mail only, a link to reset a forgotten password. The
+  links are single use, valid for 48 hours (confirmation) or 60 minutes (reset) and only while the e-mail stays the
+  same; only their SHA-256 is stored, and the token travels after the `#` of the link. Asking for a reset answers the
+  same whether the e-mail exists or not. A reset ends every session of the user. Without `MAIL_SMTP_HOST` none of
+  this is offered and nothing is sent.
 - Logs (pino) redact the `authorization`, `cookie` and `set-cookie` headers.
 - The server does not start without `DATABASE_URL` and `JWT_SECRET`.
 
@@ -281,6 +288,13 @@ server keeps its own limits:
 | `LABELARY_MAX_QUEUED_PER_USER` / `LABELARY_MAX_QUEUED` | No | `100` / `1000` | Queue size per user and in total |
 | `LABELARY_DAILY_LIMIT` | No | 80% of the plan (`4000`) | Requests in any 24 hours, all users (1 to the limit of the plan; a wrong value stops the server with a message) |
 | `LABELARY_LOW_THRESHOLD` | No | 10% of the limit | At or below this the state is "low" |
+| `MAIL_SMTP_HOST` | No | — | SMTP server. Without it no e-mail is sent: no confirmation, no password recovery by e-mail |
+| `MAIL_SMTP_PORT` | No | `587` (`465` with `MAIL_SMTP_SECURE`) | SMTP port |
+| `MAIL_SMTP_SECURE` | No | `false` | `true`: TLS from the start (465). Otherwise STARTTLS is **required** |
+| `MAIL_SMTP_ALLOW_PLAIN` | No | `false` | `true` only for a relay inside the network without TLS (e-mails and password go in the clear) |
+| `MAIL_SMTP_USER` / `MAIL_SMTP_PASSWORD` | No | — | SMTP login (both or neither). Never commit the password |
+| `MAIL_FROM` | With the host | — | Sender, e.g. `ZPL Designer <nao-responda@example.com>` |
+| `APP_PUBLIC_URL` | With the host | — | Address the links open, e.g. `https://zpl.example.com` (never taken from a request) |
 
 ---
 
@@ -298,13 +312,18 @@ All routes answer JSON; errors are `{ "error": "<message in English>" }` (the fr
 | `POST` | `/api/auth/refresh` | Rotates the refresh cookie → `{ token }` |
 | `POST` | `/api/auth/logout` | Revokes the refresh token → 204 |
 | `POST` | `/api/auth/register` | Closed: 403 `Sign-up is closed` (use `/signup`) |
+| `GET` | `/api/auth/email-features` | `{ enabled }`: whether this server sends e-mails |
+| `POST` | `/api/auth/forgot-password` | `{ email, lang? }` → 202 always (the link goes only to a confirmed e-mail); 503 without e-mail settings |
+| `POST` | `/api/auth/reset-password` | `{ token, newPassword }` → 204; 400 `Invalid or expired link` |
+| `POST` | `/api/auth/confirm-email` | `{ token }` → 204; 400 `Invalid or expired link` |
 
 ### Signed in (`Authorization: Bearer <JWT>`)
 
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/api/auth/change-password` | `{ currentPassword, newPassword }` |
-| `GET` / `PATCH` | `/api/me` | Who am I (role, company, password to change) / change the own e-mail with the current password |
+| `GET` / `PATCH` | `/api/me` | Who am I (role, company, password to change, `emailVerified`) / change the own e-mail with the current password (it is no longer confirmed) |
+| `POST` | `/api/me/email-verification` | Sends the link that confirms the own e-mail → 202; 409 already confirmed, 502 not sent, 503 without e-mail settings |
 | `POST` | `/api/generate-zpl` | Elements → `{ zpl }` |
 | `POST` | `/api/parse-zpl` | ZPL → elements and label size |
 | `POST` | `/api/expand-zpl` | Design + values + records → every label that would print (≤ 500 records) |
@@ -341,7 +360,8 @@ Tables (Drizzle schema in `backend/src/db/schema.ts`):
 | Table | Holds |
 |---|---|
 | `companies` | Companies (`is_platform` marks the hidden platform company) |
-| `users` | Users: company, role, e-mail (unique, any case), active, password to change |
+| `users` | Users: company, role, e-mail (unique, any case) and when it was confirmed, active, password to change |
+| `email_tokens` | Links sent by e-mail (hash only): confirmation and password reset |
 | `designs` | Designs of a company (name unique in the company); `user_id` = creator, NULL once deleted |
 | `design_versions` | Versions: ZPL, elements (jsonb), size, sample values, pages and test records |
 | `design_test_variants` | Named sets of test data per design |
@@ -350,7 +370,7 @@ Tables (Drizzle schema in `backend/src/db/schema.ts`):
 | `refresh_tokens` | Sessions (hash only) |
 | `labelary_requests`, `labelary_block`, `labelary_holds` | The Labelary quota: requests sent, a block asked by Labelary, export reservations |
 
-**Migrations** are hand-written SQL files in `backend/drizzle/` (`0000` to `0015`), listed in
+**Migrations** are hand-written SQL files in `backend/drizzle/` (`0000` to `0018`), listed in
 `backend/drizzle/meta/_journal.json` and applied when the server starts. Each one that changes existing data says how
 to undo it in its header. To add one: write `00NN_<name>.sql`, add it to the journal, and test it against a copy of
 real data (see the `*.migration.test.ts` files).

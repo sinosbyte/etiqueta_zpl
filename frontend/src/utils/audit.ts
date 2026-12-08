@@ -18,7 +18,7 @@ export interface AuditItem {
 /** The events, by group, in the order the filter offers them (the same list as the server's AuditAction) */
 export const AUDIT_GROUPS: { group: MessageKey; actions: string[] }[] = [
   { group: 'audit.group.users', actions: ['user.created', 'user.role_changed', 'user.deactivated', 'user.reactivated', 'user.email_changed', 'user.password_reset', 'user.deleted'] },
-  { group: 'audit.group.account', actions: ['account.password_changed', 'account.email_changed'] },
+  { group: 'audit.group.account', actions: ['account.password_changed', 'account.email_changed', 'account.password_reset_by_email'] },
   { group: 'audit.group.companies', actions: ['company.created', 'company.signed_up', 'company.renamed', 'company.deactivated', 'company.reactivated', 'company.deleted', 'company.access_expiry_changed'] },
   { group: 'audit.group.tokens', actions: ['token.created', 'token.revoked', 'token.deleted'] },
   { group: 'audit.group.designs', actions: ['design.renamed', 'design.deleted'] },

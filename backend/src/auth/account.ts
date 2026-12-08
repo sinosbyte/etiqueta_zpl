@@ -11,6 +11,8 @@ export interface Account {
   userId: number;
   username: string;
   email: string | null;
+  /** When the e-mail was confirmed (O3); null = not confirmed */
+  emailVerifiedAt: Date | null;
   role: UserRole;
   companyId: number;
   companyName: string;
@@ -40,6 +42,7 @@ export async function loadAccount(userId: number): Promise<Account | null> {
       userId: usersTable.id,
       username: usersTable.username,
       email: usersTable.email,
+      emailVerifiedAt: usersTable.emailVerifiedAt,
       role: usersTable.role,
       companyId: usersTable.companyId,
       companyName: companiesTable.name,

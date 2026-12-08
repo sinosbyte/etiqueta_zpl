@@ -6,6 +6,8 @@ import {
   UsersError, listUsers, createUser, updateUser, resetPassword, listCompanies, createCompany, updateCompany, updateOwnEmail,
   deleteUser, deleteCompany,
 } from '../users/usersService';
+import { EmailLinkError, sendEmailVerification } from '../auth/emailLinks';
+import { isMailEnabled } from '../mail/mailer';
 
 /** Users and companies are managed only from a signed-in session (an integration token is refused before this, too). */
 function requireSession(req: Request, res: Response, next: NextFunction): void {
@@ -37,6 +39,8 @@ meRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
     if (!a) { res.status(401).json({ error: 'Account disabled' }); return; }
     res.json({
       userId: a.userId, username: a.username, email: a.email, role: a.role,
+      // Whether the e-mail is confirmed (O3); the password can be recovered by e-mail only then
+      emailVerified: !!a.emailVerifiedAt,
       // Only of the own company, and only whether it is over (the server's clock decides, never the browser's)
       company: { id: a.companyId, name: a.companyName, isPlatform: a.companyIsPlatform, accessExpired: isAccessExpired(a) },
       mustChangePassword: a.mustChangePassword,
@@ -45,13 +49,35 @@ meRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
 });
 
 // The own e-mail (it also signs in): confirmed with the current password; only from a signed-in session
-const OwnEmail = z.object({ email: Email, currentPassword: z.string().min(1).max(72) }).strict();
+const OwnEmail = z.object({ email: Email, currentPassword: z.string().min(1).max(72), lang: z.enum(['pt-BR', 'en']).optional() }).strict();
 
 meRouter.patch('/', requireSession, async (req: Request, res: Response, next: NextFunction) => {
   if (req.user!.mustChangePassword) { res.status(403).json({ error: 'Password change required' }); return; }
   const p = OwnEmail.safeParse(req.body);
   if (!p.success) { bad(res, p.error); return; }
-  try { res.json(await updateOwnEmail(req.user!.userId, p.data.email, p.data.currentPassword)); } catch (e) { fail(e, res, next); }
+  try {
+    const before = await loadAccount(req.user!.userId);
+    const result = await updateOwnEmail(req.user!.userId, p.data.email, p.data.currentPassword);
+    res.json(result);
+    // A new e-mail gets its confirmation link (O3), after the answer; a failure only goes to the log
+    if (isMailEnabled() && before?.email !== result.email) void sendEmailVerification(req.user!.userId, p.data.lang ?? 'pt-BR', true);
+  } catch (e) { fail(e, res, next); }
+});
+
+// Sends again the link that confirms the own e-mail (O3). 503 when the server sends no e-mails.
+const SendVerification = z.object({ lang: z.enum(['pt-BR', 'en']).optional() }).strict();
+
+meRouter.post('/email-verification', requireSession, async (req: Request, res: Response, next: NextFunction) => {
+  if (req.user!.mustChangePassword) { res.status(403).json({ error: 'Password change required' }); return; }
+  const p = SendVerification.safeParse(req.body ?? {});
+  if (!p.success) { bad(res, p.error); return; }
+  try {
+    await sendEmailVerification(req.user!.userId, p.data.lang ?? 'pt-BR');
+    res.status(202).json({ ok: true });
+  } catch (e) {
+    if (e instanceof EmailLinkError) { res.status(e.status).json({ error: e.message }); return; }
+    next(e);
+  }
 });
 
 // ---------- users ----------

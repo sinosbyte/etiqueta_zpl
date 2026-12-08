@@ -17,7 +17,7 @@ export const AUDIT_RETENTION_MONTHS = 12;
 export type AuditAction =
   | 'user.created' | 'user.role_changed' | 'user.deactivated' | 'user.reactivated' | 'user.email_changed'
   | 'user.password_reset' | 'user.deleted'
-  | 'account.password_changed' | 'account.email_changed'
+  | 'account.password_changed' | 'account.email_changed' | 'account.password_reset_by_email'
   | 'company.created' | 'company.signed_up' | 'company.renamed' | 'company.deactivated' | 'company.reactivated'
   | 'company.deleted' | 'company.access_expiry_changed'
   | 'token.created' | 'token.revoked' | 'token.deleted'

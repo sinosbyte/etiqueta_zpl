@@ -3,7 +3,13 @@ import { z } from 'zod';
 import {
   verifyCredentials, issueTokens, rotateRefreshToken, revokeRefreshToken, changePassword,
 } from '../auth/authService';
-import { loginLimiter, loginIpLimiter, registerLimiter, refreshLimiter, passwordLimiter, signupLimiter } from '../middleware/rateLimit';
+import {
+  loginLimiter, loginIpLimiter, registerLimiter, refreshLimiter, passwordLimiter, signupLimiter,
+  emailRequestLimiter, resetAddressLimiter, emailLinkLimiter,
+} from '../middleware/rateLimit';
+import { EmailLinkError, confirmEmail, requestPasswordReset, resetPasswordWithLink, sendEmailVerification } from '../auth/emailLinks';
+import { isMailEnabled } from '../mail/mailer';
+import logger from '../logger';
 import { signUpCompany, UsersError } from '../users/usersService';
 import { authenticate } from '../middleware/authenticate';
 import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_OPTIONS } from '../config';
@@ -42,6 +48,8 @@ const SignUpSchema = z.object({
   email: z.string().trim().toLowerCase().max(254).email(),
   password: z.string().min(8).max(72), // bcrypt silently truncates beyond 72 bytes
   website: z.string().max(0).optional(),
+  // Language of the confirmation e-mail (O3)
+  lang: z.enum(['pt-BR', 'en']).optional(),
 }).strict();
 
 authRouter.post('/signup', signupLimiter, async (req: Request, res: Response, next: NextFunction) => {
@@ -56,6 +64,8 @@ authRouter.post('/signup', signupLimiter, async (req: Request, res: Response, ne
     const { accessToken, refreshToken } = await issueTokens(user);
     setRefreshCookie(res, refreshToken);
     res.status(201).json({ token: accessToken, mustChangePassword: false });
+    // The confirmation link, when the server sends e-mails; after the answer, and a failure only goes to the log
+    if (isMailEnabled()) void sendEmailVerification(user.userId, parsed.data.lang ?? 'pt-BR', true);
   } catch (e) {
     if (e instanceof UsersError) { res.status(e.status).json({ error: e.message }); return; }
     next(e);
@@ -145,5 +155,57 @@ authRouter.post('/change-password', passwordLimiter, authenticate, async (req: R
     } else {
       next(e);
     }
+  }
+});
+
+// ---------- e-mail links (O3): confirmation of the e-mail and password recovery ----------
+
+const Lang = z.enum(['pt-BR', 'en']).optional();
+// The token of a link: 32 random bytes in base64url (43 characters)
+const LinkToken = z.string().min(20).max(100).regex(/^[A-Za-z0-9_-]+$/);
+
+/** Whether this server sends e-mails: the login shows "Esqueci minha senha" only then. */
+authRouter.get('/email-features', (_req: Request, res: Response) => {
+  res.json({ enabled: isMailEnabled() });
+});
+
+const ForgotSchema = z.object({ email: z.string().trim().toLowerCase().max(254).email(), lang: Lang }).strict();
+
+// Asks for a reset link. The answer is the same whether the e-mail exists or not, and the work happens after it, so
+// neither the answer nor its time tells which e-mails have accounts.
+authRouter.post('/forgot-password', emailRequestLimiter, resetAddressLimiter, (req: Request, res: Response) => {
+  if (!isMailEnabled()) { res.status(503).json({ error: 'E-mail sending is not available' }); return; }
+  const parsed = ForgotSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+  res.status(202).json({ ok: true });
+  requestPasswordReset(parsed.data.email, parsed.data.lang ?? 'pt-BR')
+    .catch(e => logger.error({ err: e }, 'password reset request failed'));
+});
+
+const ResetSchema = z.object({ token: LinkToken, newPassword: z.string().min(8).max(72) }).strict();
+
+authRouter.post('/reset-password', emailLinkLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  const parsed = ResetSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+  try {
+    await resetPasswordWithLink(parsed.data.token, parsed.data.newPassword);
+    res.status(204).end();
+  } catch (e) {
+    if (e instanceof EmailLinkError) { res.status(e.status).json({ error: e.message }); return; }
+    next(e);
+  }
+});
+
+const ConfirmSchema = z.object({ token: LinkToken }).strict();
+
+authRouter.post('/confirm-email', emailLinkLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  const parsed = ConfirmSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
+  try {
+    await confirmEmail(parsed.data.token);
+    res.status(204).end();
+  } catch (e) {
+    if (e instanceof EmailLinkError) { res.status(e.status).json({ error: e.message }); return; }
+    next(e);
   }
 });

@@ -169,3 +169,36 @@ export const tokensLimiter = rateLimit({
   message: { error: 'Too many requests, please slow down' },
   skip: () => isTest,
 });
+
+/**
+ * Limiters for the e-mail links (O3). Asking for an e-mail (a reset link, a new confirmation link): 10 / hour / IP, and
+ * a reset link for one address 5 / hour wherever it is asked from, so no one fills a mailbox or probes fast. Using a
+ * link (reset the password, confirm the e-mail): 30 / 15 min / IP; the tokens cannot be guessed, this only bounds noise.
+ */
+export const emailRequestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many attempts, please try again later' },
+  skip: () => isTest,
+});
+
+export const resetAddressLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  keyGenerator: req => `reset|${typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : ''}`,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many attempts, please try again later' },
+  skip: () => isTest,
+});
+
+export const emailLinkLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many attempts, please try again later' },
+  skip: () => isTest,
+});

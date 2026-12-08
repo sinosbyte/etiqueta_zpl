@@ -29,6 +29,8 @@ export const usersTable = pgTable('users', {
   active: boolean('active').notNull().default(true),
   // A password set by an administrator (new user, reset) is temporary: it must be changed at the first login (0012)
   mustChangePassword: boolean('must_change_password').notNull().default(false),
+  // When the user proved the e-mail is theirs (confirmation link, or a password reset by e-mail); NULL = not confirmed (0018)
+  emailVerifiedAt: timestamp('email_verified_at'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }, (t) => [index('idx_users_company_id').on(t.companyId)]);
 
@@ -52,6 +54,19 @@ export const refreshTokensTable = pgTable('refresh_tokens', {
   expiresAt: timestamp('expires_at').notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
+
+// The links sent by e-mail (0018): confirm the e-mail, reset the password. Only the hash is kept; used once; valid only
+// for the address it was sent to.
+export type EmailTokenPurpose = 'verify_email' | 'reset_password';
+export const emailTokensTable = pgTable('email_tokens', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => usersTable.id, { onDelete: 'cascade' }),
+  purpose: text('purpose').$type<EmailTokenPurpose>().notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  email: text('email').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => [index('idx_email_tokens_user').on(t.userId, t.purpose), index('idx_email_tokens_expires').on(t.expiresAt)]);
 
 export const designVersionsTable = pgTable('design_versions', {
   id: serial('id').primaryKey(),
