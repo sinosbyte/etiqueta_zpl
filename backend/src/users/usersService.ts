@@ -237,7 +237,8 @@ export async function updateUser(actor: RequestUser, id: number, changes: UserCh
       }
 
       const [row] = await tx.update(usersTable).set({
-        ...(changes.email !== undefined ? { email: changes.email } : {}),
+        // A new e-mail is not confirmed yet (O3): the password can only be recovered through it once it is
+        ...(changes.email !== undefined ? { email: changes.email, ...(changes.email !== target.email ? { emailVerifiedAt: null } : {}) } : {}),
         role: nextRole,
         isAdmin: nextRole === 'platform_admin',
         active: nextActive,
@@ -458,7 +459,8 @@ export async function updateOwnEmail(userId: number, email: string, currentPassw
   if (!row || !(await bcrypt.compare(currentPassword, row.passwordHash))) throw new UsersError(400, 'Current password is wrong');
   try {
     await db.transaction(async tx => {
-      await tx.update(usersTable).set({ email }).where(eq(usersTable.id, userId));
+      // A new e-mail is not confirmed yet (O3)
+      await tx.update(usersTable).set(email !== row.email ? { email, emailVerifiedAt: null } : { email }).where(eq(usersTable.id, userId));
       if (email !== row.email) {
         await recordAudit(tx, { action: 'account.email_changed', companyId: row.companyId,
           target: { type: 'user', id: row.id, name: row.username }, platformVisible: isAdminRole(row.role) });

@@ -43,6 +43,15 @@ services:
       LABELARY_API_KEY: ${LABELARY_API_KEY:-}
       LABELARY_API_KEY_HEADER: ${LABELARY_API_KEY_HEADER:-}
       LABELARY_RATE_PER_SECOND: ${LABELARY_RATE_PER_SECOND:-}
+      # E-mail (confirmation and password recovery); nothing is sent without MAIL_SMTP_HOST
+      MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
+      MAIL_SMTP_PORT: ${MAIL_SMTP_PORT:-}
+      MAIL_SMTP_SECURE: ${MAIL_SMTP_SECURE:-}
+      MAIL_SMTP_ALLOW_PLAIN: ${MAIL_SMTP_ALLOW_PLAIN:-}
+      MAIL_SMTP_USER: ${MAIL_SMTP_USER:-}
+      MAIL_SMTP_PASSWORD: ${MAIL_SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-}
     ports:
       - "3001:3001"
     depends_on:

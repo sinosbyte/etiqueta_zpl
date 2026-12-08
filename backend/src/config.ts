@@ -7,6 +7,7 @@
  * NODE_ENV in exactly one place.
  */
 import { readLabelaryLimits, readLabelaryService } from './labelaryConfig';
+import { readMailConfig } from './mail/mailConfig';
 
 export const NODE_ENV = process.env.NODE_ENV ?? 'development';
 export const isProduction = NODE_ENV === 'production';
@@ -55,6 +56,9 @@ export const REFRESH_COOKIE_OPTIONS = {
 
 /** Allowed CORS origin for the frontend. */
 export const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:5173';
+
+/** E-mail (O3): confirmation and password recovery. Disabled without MAIL_SMTP_HOST; a wrong value stops the server. */
+export const MAIL_CONFIG = readMailConfig(process.env);
 
 /** Max accepted JSON request body size. Caps ZPL payloads sent for preview/export. */
 export const MAX_BODY_SIZE = '512kb';
