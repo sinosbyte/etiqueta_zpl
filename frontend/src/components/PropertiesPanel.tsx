@@ -14,6 +14,7 @@ import {
   dmPrinted, dmSizePatch, resizeDmPatch, useEncoder,
 } from '../utils/datamatrix';
 import { barcodeFit } from '../utils/barcodeFit';
+import { blockFit, MAX_BLOCK_LINES } from '../utils/blockFit';
 import { NumberInput } from './NumberInput';
 import { Orientation } from '../types';
 import {
@@ -94,6 +95,8 @@ export function PropertiesPanel() {
   const box = elementBox(el, samples);
   // Where a Code 128 with a {{variable}} would print, for the warning
   const fit = barcodeFit(el, elements, sampleValues, showSamples, labelWidth, labelHeight);
+  // A text in a ^FB block that takes more lines than the block allows
+  const textFit = blockFit(el, sampleValues);
   // How far the element runs past the label (null = inside)
   const outOfBounds = boundsIssue(el, labelWidth, labelHeight, samples);
   // An image keeps its proportions.
@@ -480,6 +483,33 @@ export function PropertiesPanel() {
               <p style={{ fontSize: 10, color: 'var(--chrome-text-faint)', marginTop: 3, lineHeight: 1.5 }}>
                 {t('panel.blockNote')}
               </p>
+              {textFit?.overflow && (
+                <div
+                  role="alert"
+                  data-testid="block-overflow"
+                  style={{
+                    fontSize: 11, lineHeight: 1.5, padding: '8px 10px', borderRadius: 6, marginTop: 8,
+                    background: 'rgba(220, 38, 38, 0.12)', border: '1px solid rgba(220, 38, 38, 0.45)',
+                    color: 'var(--chrome-text)',
+                  }}
+                >
+                  {t('panel.blockOverflow', { needed: textFit.needed, allowed: textFit.allowed })}
+                  {textFit.needed <= MAX_BLOCK_LINES && (
+                    <button
+                      className="chrome-btn chrome-btn-ghost"
+                      style={{ width: '100%', justifyContent: 'center', marginTop: 6 }}
+                      onClick={() => updateElement(el.id, { block: { ...el.block!, maxLines: textFit.needed } })}
+                    >
+                      {t('panel.blockUseLines', { n: textFit.needed })}
+                    </button>
+                  )}
+                </div>
+              )}
+              {textFit && textFit.unknownVars > 0 && (
+                <p data-testid="block-unknown" style={{ fontSize: 10, color: 'var(--chrome-text-faint)', marginTop: 6, lineHeight: 1.5 }}>
+                  {t('panel.blockUnknown')}
+                </p>
+              )}
             </div>
           )}
           {reverseControl}
