@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useT, MessageKey } from '../i18n';
 import { navigate, redirect } from '../utils/navigation';
+import { useEmailEnabled } from '../utils/emailClient';
+import { useLangStore } from '../i18n';
 import { signUpProblem, signUpPayload, SignUpForm } from '../utils/signup';
 import { AuthShell, AuthError, authLabel } from './LoginPage';
 
@@ -20,6 +22,7 @@ export function SignUpPage() {
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const emailEnabled = useEmailEnabled();
   const set = (k: keyof SignUpForm) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
 
   const submit = async (e: React.FormEvent) => {
@@ -30,7 +33,7 @@ export function SignUpPage() {
     if (p) return;
     setLoading(true);
     try {
-      await signUp(signUpPayload(form, website));
+      await signUp({ ...signUpPayload(form, website), lang: useLangStore.getState().lang });
       redirect('designer');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.title'));
@@ -53,7 +56,7 @@ export function SignUpPage() {
       <form onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-testid="signup-form">
         {field('companyName', 'signup.company', 'text', 'organization', undefined, true)}
         {field('username', 'signup.username', 'text', 'username', 'signup.usernameHint')}
-        {field('email', 'signup.email', 'email', 'email', 'signup.emailHint')}
+        {field('email', 'signup.email', 'email', 'email', emailEnabled ? 'signup.emailConfirmHint' : 'signup.emailHint')}
         {field('password', 'signup.password', 'password', 'new-password', 'signup.passwordHint')}
         {field('confirm', 'signup.confirm', 'password', 'new-password')}
         {/* Hidden from people (moved off screen; some robots skip fields with display none) */}

@@ -121,6 +121,11 @@ const API_MESSAGES: Record<string, MessageKey> = {
   'An export of yours is already holding room': 'api.holdActive',
   'Export capacity is busy, try again in a few minutes': 'api.holdCapacity',
   'Too many labels for one export': 'api.holdTooLarge',
+  'Invalid or expired link': 'api.invalidLink',
+  'E-mail sending is not available': 'api.mailUnavailable',
+  'E-mail already confirmed': 'api.alreadyConfirmed',
+  'The e-mail could not be sent': 'api.mailFailed',
+  'There is no e-mail to confirm': 'api.noEmailToConfirm',
 };
 
 /** The error text of an API response: known messages translated, validation objects as a generic text. */

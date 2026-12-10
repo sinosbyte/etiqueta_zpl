@@ -23,6 +23,7 @@ function CodeEditor() {
   return <Suspense fallback={<CodeEditorLoading />}><LazyCodeEditor /></Suspense>;
 }
 import { SignUpPage } from './pages/SignUpPage';
+import { ForgotPasswordPage, ResetPasswordPage, ConfirmEmailPage } from './pages/EmailLinkPages';
 import { MyDesignsPage } from './pages/MyDesignsPage';
 import { TemplatesPage } from './pages/TemplatesPage';
 import { TokensPage } from './pages/TokensPage';
@@ -54,7 +55,7 @@ export default function App() {
 
   // The sign-up page is only for who has no session: signed in there, the editor (or the console) takes its place
   useEffect(() => {
-    if (token && currentView === 'signup') redirect(platform ? 'platform' : 'designer');
+    if (token && (currentView === 'signup' || currentView === 'forgot-password')) redirect(platform ? 'platform' : 'designer');
   }, [token, currentView, platform]);
 
   // Screens someone may not stay on send them where they belong (without a history entry)
@@ -82,8 +83,13 @@ export default function App() {
   }, [token, me, mustChangePassword, accessExpired, currentView, openTutorial]);
 
   let content: React.ReactNode;
-  if (!token) {
-    content = currentView === 'signup' ? <SignUpPage /> : <LoginPage />;
+  // The pages the e-mail links open work with or without a session
+  if (currentView === 'reset-password') {
+    content = <ResetPasswordPage />;
+  } else if (currentView === 'confirm-email') {
+    content = <ConfirmEmailPage />;
+  } else if (!token) {
+    content = currentView === 'signup' ? <SignUpPage /> : currentView === 'forgot-password' ? <ForgotPasswordPage /> : <LoginPage />;
   } else if (mustChangePassword) {
     content = <ChangePasswordPage />;
   } else if (accessExpired) {

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 // Each screen has its own address, so the browser's Back/Forward buttons and a page reload
 // land where the user was. No router library: a handful of screens, plain History API.
-export type View = 'designer' | 'my-designs' | 'templates' | 'tokens' | 'help' | 'admin' | 'account' | 'platform' | 'signup';
+export type View = 'designer' | 'my-designs' | 'templates' | 'tokens' | 'help' | 'admin' | 'account' | 'platform' | 'signup' | 'forgot-password' | 'reset-password' | 'confirm-email';
 
 const PATHS: Record<View, string> = {
   designer: '/',
@@ -14,6 +14,9 @@ const PATHS: Record<View, string> = {
   account: '/account',
   platform: '/plataforma',   // console of the Sinosbyte administrators (Fase 06)
   signup: '/cadastro',       // a company signs itself up (no session needed)
+  'forgot-password': '/esqueci-senha',   // asks for the link that creates a new password (no session needed)
+  'reset-password': '/redefinir-senha',  // opened from the e-mail; the link's secret is in the #fragment
+  'confirm-email': '/confirmar-email',   // opened from the e-mail; the link's secret is in the #fragment
 };
 
 const CHANGE_EVENT = 'zpl-navigate';

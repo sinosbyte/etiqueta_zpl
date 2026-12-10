@@ -8,6 +8,7 @@ import { roleKey } from '../utils/admin';
 import { toast } from '../store/useToastStore';
 import { updateMyEmail } from '../utils/accountClient';
 import { validEmail } from '../utils/signup';
+import { useEmailEnabled, resendConfirmation } from '../utils/emailClient';
 
 /** The own e-mail: it also signs in, so the current password confirms the change */
 function EmailForm({ current, onDone }: { current: string | null; onDone: () => void }) {
@@ -50,6 +51,33 @@ function EmailForm({ current, onDone }: { current: string | null; onDone: () => 
         {busy ? t('login.wait') : t('account.saveEmail')}
       </button>
     </form>
+  );
+}
+
+/** Says whether the e-mail was confirmed and, when it was not and the server can send e-mail, asks for another link */
+function EmailStatus({ verified, onChanged }: { verified: boolean; onChanged: () => void }) {
+  const t = useT();
+  const enabled = useEmailEnabled();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  if (verified) return <div data-testid="email-confirmed" style={{ fontSize: 12, color: 'var(--status-success)', marginBottom: 12 }}>{t('account.emailConfirmed')}</div>;
+  if (!enabled) return null;
+  const resend = async () => {
+    setError(''); setSent(false); setBusy(true);
+    try { await resendConfirmation(); setSent(true); }
+    catch (err) { setError(err instanceof Error ? err.message : t('error.title')); onChanged(); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div data-testid="email-unconfirmed" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12, fontSize: 12, color: 'var(--chrome-text-muted)', lineHeight: 1.5 }}>
+      <span>{t('account.emailUnconfirmed')}</span>
+      <button type="button" onClick={() => void resend()} disabled={busy} className="chrome-btn" style={{ alignSelf: 'flex-start' }}>
+        {busy ? t('login.wait') : t('account.resend')}
+      </button>
+      {sent && <span role="status" style={{ color: 'var(--status-success)' }}>{t('account.resendSent')}</span>}
+      {error && <span role="alert" style={{ color: 'var(--status-error)' }}>{error}</span>}
+    </div>
   );
 }
 
@@ -105,6 +133,7 @@ export function AccountPage({ onBack }: { onBack: () => void }) {
           {me && (
             <div style={card}>
               <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--chrome-text)', marginBottom: 12 }}>{t('account.emailTitle')}</h2>
+              {me.email && <EmailStatus verified={!!me.emailVerified} onChanged={() => void load()} />}
               <EmailForm current={me.email} onDone={() => void load()} />
             </div>
           )}

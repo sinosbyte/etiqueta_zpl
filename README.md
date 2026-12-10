@@ -110,7 +110,10 @@ draws the test values on the canvas instead.
   edits them in the platform console.
 - **How it works?** page and a 5-step tutorial on the first sign-in.
 - Each screen has its own address (`/`, `/designs`, `/templates`, `/integration`, `/admin`, `/account`, `/help`,
-  `/plataforma`, `/cadastro`): back/forward and reload work.
+  `/plataforma`, `/cadastro`): back/forward and reload work. Three more are only for the e-mail features and need no
+  session: `/esqueci-senha` (asks for the recovery link), `/redefinir-senha` and `/confirmar-email` (opened from the
+  e-mail; the link's secret is in the `#fragment`). The sign-in page shows "Forgot my password" only when the server
+  has e-mail sending set up.
 
 ---
 
