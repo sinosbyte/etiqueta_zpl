@@ -8,6 +8,7 @@ import { resizeImagePatch } from '../utils/graphic';
 import { resizeTablePatch } from '../utils/tableEdit';
 import { snapContext, useDesignerStore } from '../store/useDesignerStore';
 import { snapResize } from '../utils/snap';
+import { pageOf } from '../utils/pages';
 
 export function useElementResize(
   element: DesignElement,
@@ -76,21 +77,25 @@ export function useElementResize(
       const byHeight = !dir.includes('e') && !dir.includes('w');
       sized = resizeImagePatch(el, byHeight ? height * el.width / el.height : width);
     }
+    const page = pageOf(el);
     if (!sized) {
       updateElement(el.id, patch);
+      useDesignerStore.getState().setResizeBox({
+        x: patch.x ?? box.x, y: patch.y ?? box.y, width: patch.width ?? box.width, height: patch.height ?? box.height, page,
+      });
       return;
     }
     const next = elementBox({ ...el, ...sized }, samples);
-    updateElement(el.id, {
-      ...sized,
-      x: dir.includes('w') ? box.x + box.width - next.width : box.x,
-      y: dir.includes('n') ? box.y + box.height - next.height : box.y,
-    });
+    const x = dir.includes('w') ? box.x + box.width - next.width : box.x;
+    const y = dir.includes('n') ? box.y + box.height - next.height : box.y;
+    updateElement(el.id, { ...sized, x, y });
+    useDesignerStore.getState().setResizeBox({ x, y, width: next.width, height: next.height, page });
   }, [scale, updateElement, samples]);
 
   const handleResizeEnd = useCallback(() => {
     snapshot.current = null;
     useDesignerStore.getState().setGuides([]);
+    useDesignerStore.getState().setResizeBox(null);
   }, []);
 
   return { handleResizeStart, handleResize, handleResizeEnd };

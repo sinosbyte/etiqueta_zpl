@@ -226,7 +226,7 @@ function DraggableElement({ element, scale, groupOffset }: { element: DesignElem
 }
 
 /** Where the element being dragged is going: its top-left corner in dots, and its page. */
-interface DragPos { x: number; y: number; page: number }
+interface DragPos { x: number; y: number; page: number; width?: number; height?: number }
 
 /**
  * While dragging: the position the element will take, in the unit of the fields (mm or dots), and, when snapping
@@ -247,8 +247,9 @@ function DragBadge({ pos, zoom }: { pos: DragPos; zoom: number }) {
         background: 'rgba(17, 24, 39, 0.88)', color: '#fff', fontVariantNumeric: 'tabular-nums',
       }}
     >
-      X {decimal(m.show(pos.x))} · Y {decimal(m.show(pos.y))} {m.short}
-      {snapping && <span style={{ opacity: 0.7 }}> · {t('canvas.dragAltHint')}</span>}
+      X {decimal(m.show(pos.x))} · Y {decimal(m.show(pos.y))}
+      {pos.width !== undefined && pos.height !== undefined && <> · {decimal(m.show(pos.width))} × {decimal(m.show(pos.height))}</>} {m.short}
+      {snapping && pos.width === undefined && <span style={{ opacity: 0.7 }}> · {t('canvas.dragAltHint')}</span>}
     </div>
   );
 }
@@ -468,6 +469,8 @@ export function Canvas() {
   // non-active members follow the pointer too.
   const [groupOffset, setGroupOffset] = useState<{ x: number; y: number } | null>(null);
   const [dragPos, setDragPos] = useState<DragPos | null>(null);
+  const resizeBox = useDesignerStore(s => s.resizeBox);
+  const badgePos = dragPos ?? resizeBox;
   const gridSize = useDesignerStore(s => s.gridSize);
 
   // The move in dots of the dragged element, or of the whole selection when it is
@@ -578,7 +581,7 @@ export function Canvas() {
             gridStep={gridStep}
             groupOffset={groupOffset}
             showHeader={showHeader}
-            dragPos={dragPos && (showHeader ? dragPos.page === index : true) ? dragPos : null}
+            dragPos={badgePos && (showHeader ? badgePos.page === index : true) ? badgePos : null}
           />
         ))}
         {/* Room below the last page, so its bottom edge can be reached when the editor scrolls */}

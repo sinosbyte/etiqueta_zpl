@@ -8,6 +8,9 @@ import { generateZpl, parseZpl } from '../utils/zplClient';
 import { elementBox } from '../utils/zplText';
 import { newTableFields, tableOnPage } from '../utils/tableEdit';
 import { Box, Guide, SNAP_DISTANCE_PX, SnapOptions, snappingSuspended } from '../utils/snap';
+
+/** The box (in dots) that the element being resized will take, and its page. */
+export interface ResizeBox { x: number; y: number; width: number; height: number; page: number }
 import { cloneElement, planTransfer, TransferMode, TransferPlan } from '../utils/pageTransfer';
 
 let idCounter = 0;
@@ -53,6 +56,7 @@ interface DesignerStore {
   gridSize: number;                      // grid step in dots
   showGrid: boolean;                     // the grid dots are drawn (only the drawing; snapping to the grid is snapToGrid)
   guides: Guide[];                       // alignment lines shown while dragging or resizing
+  resizeBox: ResizeBox | null;           // the box the element being resized will take (shown beside it), null otherwise
   sampleValues: Record<string, string>;  // example value per {{variable}}, for Preview/Export and the canvas
   showSamples: boolean;                  // canvas shows sample values instead of {{variable}}
   pages: PageConfig[];                   // the pages of the design: one, or two (first, then repeat)
@@ -84,6 +88,7 @@ interface DesignerStore {
   toggleSnapToElements(): void;
   setGridSize(dots: number): void;
   setGuides(guides: Guide[]): void;
+  setResizeBox(box: ResizeBox | null): void;
   moveSelected(dx: number, dy: number): void;
   setSampleValues(values: Record<string, string>): void;
   setShowSamples(show: boolean): void;
@@ -235,6 +240,7 @@ const blankEditor = () => ({
   zplError: '',
   zoom: ZOOM_100,
   guides: [] as Guide[],
+  resizeBox: null as ResizeBox | null,
   sampleValues: {} as Record<string, string>,
   showSamples: false,
   pages: singlePage(),
@@ -532,6 +538,11 @@ export const useDesignerStore = create<DesignerStore>()(
     // Avoid re-rendering the canvas when there were and are no guides
     if (guides.length === 0 && get().guides.length === 0) return;
     set({ guides });
+  },
+
+  setResizeBox(box) {
+    if (box === null && get().resizeBox === null) return;
+    set({ resizeBox: box });
   },
 
   moveSelected(dx, dy) {
