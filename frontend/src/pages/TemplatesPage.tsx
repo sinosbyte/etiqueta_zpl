@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useDesignsStore } from '../store/useDesignsStore';
 import { toast } from '../store/useToastStore';
 import {
-  apiListTemplates, apiGetTemplate, apiDeleteTemplate,
+  apiListTemplates, apiGetTemplate, apiDeleteTemplate, apiUpdateTemplateDetails,
   TemplateSummary,
 } from '../utils/templatesClient';
 import { DOTS_PER_MM } from '../utils/units';
@@ -14,7 +14,8 @@ import { confirmDiscardChanges } from '../hooks/useUnsavedChanges';
 import { askConfirm } from '../store/useDialogStore';
 import { TemplateThumb } from '../components/TemplateThumb';
 import { TemplatePreviewModal } from '../components/TemplatePreviewModal';
-import { CategoryFilter, TEMPLATE_CATEGORIES } from '../utils/templateCategories';
+import { PublishTemplateModal } from '../components/PublishTemplateModal';
+import { CategoryFilter, TEMPLATE_CATEGORIES, TemplateCategory } from '../utils/templateCategories';
 import { editTemplate, newTemplate } from '../utils/templateEditing';
 
 interface Props {
@@ -36,6 +37,8 @@ export function TemplatesPage({ onBack, embedded = false }: Props) {
   const [category, setCategory] = useState<CategoryFilter>('all');
   // The template whose label is open in the large preview window
   const [viewing, setViewing] = useState<TemplateSummary | null>(null);
+  // The template whose name, description and category are being edited
+  const [editingDetails, setEditingDetails] = useState<TemplateSummary | null>(null);
   // The card whose label is being previewed (shown after a short pause over its name)
   const [hover, setHover] = useState<{ template: TemplateSummary; anchor: DOMRect } | null>(null);
   const hoverTimer = useRef<number | undefined>(undefined);
@@ -100,6 +103,18 @@ export function TemplatesPage({ onBack, embedded = false }: Props) {
       toast.error(e instanceof Error ? e.message : t('templates.loadFailed'));
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const saveDetails = async (template: TemplateSummary, name: string, description: string, cat: TemplateCategory) => {
+    try {
+      await apiUpdateTemplateDetails(template.id, { name, description, category: cat });
+      toast.success(t('templates.detailsSaved', { name }));
+      setEditingDetails(null);
+      await load();
+    } catch (e) {
+      // the window stays open so the name can be fixed (e.g. already taken)
+      toast.error(e instanceof Error ? e.message : t('templates.saveFailed'));
     }
   };
 
@@ -273,6 +288,19 @@ export function TemplatesPage({ onBack, embedded = false }: Props) {
                   <>
                     <div style={{ flex: 1 }} />
                     <button
+                      onClick={() => { hidePreview(); setEditingDetails(template); }}
+                      className="chrome-btn chrome-btn-ghost"
+                      style={{ padding: '4px 8px' }}
+                      title={t('templates.detailsTooltip')}
+                      aria-label={t('templates.detailsTooltip')}
+                      data-testid={`template-details-${template.id}`}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                    <button
                       onClick={() => remove(template)}
                       className="chrome-btn chrome-btn-danger"
                       style={{ padding: '4px 8px' }}
@@ -289,6 +317,14 @@ export function TemplatesPage({ onBack, embedded = false }: Props) {
         </div>
       </div>
       {hover && !viewing && <TemplatePreview template={hover.template} anchor={hover.anchor} />}
+      {editingDetails && (
+        <PublishTemplateModal
+          defaultCategory={editingDetails.category}
+          initial={{ name: editingDetails.name, description: editingDetails.description }}
+          onCancel={() => setEditingDetails(null)}
+          onPublish={(name, description, cat) => saveDetails(editingDetails, name, description, cat)}
+        />
+      )}
       {viewing && <TemplatePreviewModal template={viewing} onClose={() => setViewing(null)} onUse={() => use(viewing)} />}
     </div>
   );
