@@ -4,18 +4,20 @@ import { getZplFont } from '../../utils/zplFonts';
 import { FONT0_GLYPH, FONT0_HYPHEN, BASELINE_RATIO, canvasTextParts, fontMetrics, layoutText } from '../../utils/zplText';
 import { ROTATION_DEGREES, isQuarterTurn } from '../../utils/rotation';
 import { useT } from '../../i18n';
+import { blockFit } from '../../utils/blockFit';
 
 interface Props {
   element: DesignElement;
   scale: number;
   samples?: Record<string, string> | null;  // sample values shown in place of {{name}}
+  fitSamples?: Record<string, string>;      // editor only: all the sample values, to outline text that would not fit when printed
 }
 
 const VARIABLE_TINT = 'rgba(59, 130, 246, 0.22)';
 
 // Text drawn where the printer puts it: each character at its printed position
 // (see utils/zplText), in an SVG whose units are printer dots.
-export function TextElement({ element, scale, samples }: Props) {
+export function TextElement({ element, scale, samples, fitSamples }: Props) {
   const t = useT();
   const m = fontMetrics(element);
   const font = getZplFont(element.fontName);
@@ -26,6 +28,8 @@ export function TextElement({ element, scale, samples }: Props) {
   const isVariable = parts.flatMap(p => [...p.text].map(() => !!p.variable));
 
   const layout = layoutText(element, text);
+  // In the editor it also does not fit when the sample values of the variables (what will print) take more lines than allowed
+  const overflow = layout.overflow || (!!fitSamples && !!blockFit(element, fitSamples)?.overflow);
   const { chars, offsets } = layout;
   // ^FR: white text blended with "difference" prints black on white and white on black
   const reversed = element.reversed ?? false;
@@ -38,12 +42,12 @@ export function TextElement({ element, scale, samples }: Props) {
 
   const drawn = (
     <div
-      title={layout.overflow ? t('text.overflow') : undefined}
+      title={overflow ? t('text.overflow') : undefined}
       style={{
         position: 'relative',
         width: layout.width * scale,
         height: layout.height * scale,
-        outline: layout.overflow ? '2px dashed #ef4444' : undefined,
+        outline: overflow ? '2px dashed #ef4444' : undefined,
         outlineOffset: 1,
         userSelect: 'none',
       }}

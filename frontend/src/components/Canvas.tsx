@@ -85,11 +85,12 @@ function GapMarker({ guide: g, zoom }: { guide: Guide; zoom: number }) {
 
 function ElementRenderer({ element, scale }: { element: DesignElement; scale: number }) {
   const samples = useDesignerStore(s => (s.showSamples ? s.sampleValues : null));
+  const allSamples = useDesignerStore(s => s.sampleValues);
   if (samples && (element.type === 'barcode128' || element.type === 'barcodeI2of5' || element.type === 'qrcode' || element.type === 'datamatrix')) {
     element = withSampleValue(element, samples);
   }
   switch (element.type) {
-    case 'text': return <TextElement element={element} scale={scale} samples={samples} />;
+    case 'text': return <TextElement element={element} scale={scale} samples={samples} fitSamples={allSamples} />;
     case 'barcode128': return <BarcodeElement element={element} scale={scale} />;
     case 'barcodeI2of5': return <I2of5Element element={element} scale={scale} />;
     case 'qrcode': return <QRCodeElement element={element} scale={scale} />;
