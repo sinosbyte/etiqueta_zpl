@@ -3,6 +3,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useT } from '../i18n';
 import { LanguageSelect } from '../components/LanguageSelect';
 import { navigate } from '../utils/navigation';
+import { useEmailEnabled } from '../utils/emailClient';
 
 export const authLabel: React.CSSProperties = {
   display: 'block', fontSize: 10, fontWeight: 500, color: 'var(--chrome-text-faint)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 5,
@@ -84,6 +85,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const emailEnabled = useEmailEnabled();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,6 +132,12 @@ export function LoginPage() {
             onChange={e => setPassword(e.target.value)}
             placeholder={t('login.passwordPlaceholder')}
           />
+          {/* Only when the server can send e-mail; otherwise the administrator gives a temporary password */}
+          {emailEnabled && (
+            <a href="/esqueci-senha" data-testid="forgot-link" onClick={e => { e.preventDefault(); navigate('forgot-password'); }} style={{ display: 'inline-block', marginTop: 6, fontSize: 11, color: 'var(--accent)' }}>
+              {t('login.forgot')}
+            </a>
+          )}
         </div>
 
         {error && <AuthError text={error} />}

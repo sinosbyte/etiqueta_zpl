@@ -1,5 +1,6 @@
 import { apiFetch } from './apiClient';
 import { saveToken } from './authClient';
+import { useLangStore } from '../i18n';
 
 // The account of who is signed in, and the administration of users and companies (Fase 05, etapa 4).
 // The server decides who may do what; these calls only ask.
@@ -14,6 +15,8 @@ export interface Me {
   /** isPlatform: the company of the Sinosbyte administrators (Fase 06): no designs, no tokens */
   company: { id: number; name: string; isPlatform?: boolean; accessExpired?: boolean };
   mustChangePassword: boolean;
+  /** The e-mail was confirmed with the link sent to it */
+  emailVerified?: boolean;
 }
 
 export interface UserSummary {
@@ -58,7 +61,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
 
 /** Changes the own e-mail (it also signs in), confirmed with the current password */
 export const updateMyEmail = (email: string, currentPassword: string) =>
-  apiFetch<{ email: string }>('/api/me', json('PATCH', { email, currentPassword }));
+  apiFetch<{ email: string }>('/api/me', json('PATCH', { email, currentPassword, lang: useLangStore.getState().lang }));
 
 export const listUsers = (companyId?: number) =>
   apiFetch<{ items: UserSummary[] }>(`/api/users${companyId ? `?companyId=${companyId}` : ''}`).then(r => r.items);

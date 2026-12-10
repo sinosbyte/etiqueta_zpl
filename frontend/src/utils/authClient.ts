@@ -49,7 +49,7 @@ export function triggerOn401() {
 }
 
 // "Too many attempts" plus how long to wait, when the server says so
-function limitMessage(res: Response, error: unknown, fallback: Parameters<typeof apiMessage>[1]): string {
+export function limitMessage(res: Response, error: unknown, fallback: Parameters<typeof apiMessage>[1]): string {
   const message = apiMessage(error, fallback);
   const seconds = Number(res.headers.get('Retry-After'));
   if (res.status !== 429 || !seconds) return message;
