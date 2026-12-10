@@ -5,15 +5,17 @@ import { TEMPLATE_CATEGORIES, TemplateCategory } from '../utils/templateCategori
 interface Props {
   /** Category preselected (the tab that is open on the Templates screen). */
   defaultCategory: TemplateCategory;
+  /** Given when the data of a template that already exists is being edited (not published) */
+  initial?: { name: string; description: string };
   onCancel(): void;
   onPublish(name: string, description: string, category: TemplateCategory): Promise<void>;
 }
 
-/** Asks for the name, description and category of the template about to be published. */
-export function PublishTemplateModal({ defaultCategory, onCancel, onPublish }: Props) {
+/** Asks for the name, description and category of the template about to be published, or edits them for an existing one. */
+export function PublishTemplateModal({ defaultCategory, initial, onCancel, onPublish }: Props) {
   const t = useT();
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const [name, setName] = useState(initial?.name ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
   const [category, setCategory] = useState<TemplateCategory>(defaultCategory);
   const [busy, setBusy] = useState(false);
 
@@ -39,8 +41,8 @@ export function PublishTemplateModal({ defaultCategory, onCancel, onPublish }: P
   return (
     <div className="modal-overlay" onClick={() => !busy && onCancel()}>
       <div className="modal-card" role="dialog" aria-modal="true" style={{ width: 380, maxWidth: 'calc(100vw - 32px)' }} onClick={e => e.stopPropagation()}>
-        <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--chrome-text)', marginBottom: 4 }}>{t('templates.publishDialogTitle')}</h2>
-        <p style={{ fontSize: 12, color: 'var(--chrome-text-muted)', lineHeight: 1.5, marginBottom: 16 }}>{t('templates.publishDialogHint')}</p>
+        <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--chrome-text)', marginBottom: 4 }}>{t(initial ? 'templates.detailsTitle' : 'templates.publishDialogTitle')}</h2>
+        <p style={{ fontSize: 12, color: 'var(--chrome-text-muted)', lineHeight: 1.5, marginBottom: 16 }}>{t(initial ? 'templates.detailsHint' : 'templates.publishDialogHint')}</p>
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
             <label style={label} htmlFor="tpl-name">{t('templates.nameLabel')}</label>
@@ -61,7 +63,7 @@ export function PublishTemplateModal({ defaultCategory, onCancel, onPublish }: P
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
             <button type="button" onClick={onCancel} disabled={busy} className="chrome-btn chrome-btn-ghost">{t('common.cancel')}</button>
             <button type="submit" disabled={busy || !name.trim()} className="chrome-btn chrome-btn-primary" style={{ opacity: busy ? 0.6 : 1 }}>
-              {t('templates.publishConfirm')}
+              {t(initial ? 'templates.detailsConfirm' : 'templates.publishConfirm')}
             </button>
           </div>
         </form>

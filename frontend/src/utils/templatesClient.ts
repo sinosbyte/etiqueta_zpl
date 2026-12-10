@@ -36,5 +36,11 @@ export const apiCreateTemplate = (
 export const apiReplaceTemplate = (id: number, payload: DesignPayload): Promise<{ id: number }> =>
   apiFetch(`/api/templates/${id}`, { method: 'PATCH', body: JSON.stringify({ payload }) });
 
+/** Changes only the name, description and category (the label stays as it is) */
+export const apiUpdateTemplateDetails = (
+  id: number, details: { name: string; description: string; category: TemplateCategory },
+): Promise<{ id: number }> =>
+  apiFetch(`/api/templates/${id}`, { method: 'PATCH', body: JSON.stringify(details) });
+
 export const apiDeleteTemplate = (id: number): Promise<void> =>
   apiFetch(`/api/templates/${id}`, { method: 'DELETE' });
