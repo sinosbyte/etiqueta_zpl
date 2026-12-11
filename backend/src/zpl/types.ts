@@ -1,7 +1,7 @@
 // 'raw' holds ZPL the editor cannot represent (e.g. ^FT, ^FB, ^B2, ^CI, ~SD).
 // It is not drawn on the canvas and is emitted back verbatim, so editing the
 // canvas never drops commands the editor does not understand.
-export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'ellipse' | 'diagonal' | 'image' | 'comment' | 'raw' | 'table';
+export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'barcode1d' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'ellipse' | 'diagonal' | 'image' | 'comment' | 'raw' | 'table';
 
 export type Orientation = 'N' | 'R' | 'I' | 'B';
 
@@ -69,7 +69,8 @@ export interface Element {
   codeSet?: 'A' | 'B' | 'C';  // barcode128 start code in ^FD (>9, >:, >;); omitted = none
   codeAuto?: boolean;         // barcode128 mode A (^BC ...,A): the printer packs digit runs in subset C; omitted = mode N
   lineAbove?: boolean;        // barcodeI2of5 interpretation line above the bars
-  checkDigit?: boolean;       // barcodeI2of5 Mod 10 check digit
+  checkDigit?: boolean;       // barcodeI2of5 Mod 10 check digit; barcode1d Code 39 Mod 43 check digit
+  symbology?: 'code39' | 'ean13' | 'upca';  // barcode1d: which code; omitted = ean13
   dynamic?: boolean;
   variableName?: string;
   bytesPerRow?: number;       // image: ^GFA bytes per row; value holds the ^GFA data

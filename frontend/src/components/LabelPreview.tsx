@@ -5,6 +5,7 @@ import { withSampleValue } from '../utils/sampleValue';
 import { TextElement } from './elements/TextElement';
 import { BarcodeElement } from './elements/BarcodeElement';
 import { I2of5Element } from './elements/I2of5Element';
+import { LinearElement } from './elements/LinearElement';
 import { QRCodeElement } from './elements/QRCodeElement';
 import { DataMatrixElement } from './elements/DataMatrixElement';
 import { RectElement } from './elements/RectElement';
@@ -21,13 +22,14 @@ interface Props {
 }
 
 function drawElement(element: DesignElement, scale: number, samples: Record<string, string>): React.ReactNode {
-  if (element.type === 'barcode128' || element.type === 'barcodeI2of5' || element.type === 'qrcode' || element.type === 'datamatrix') {
+  if (element.type === 'barcode128' || element.type === 'barcodeI2of5' || element.type === 'barcode1d' || element.type === 'qrcode' || element.type === 'datamatrix') {
     element = withSampleValue(element, samples);
   }
   switch (element.type) {
     case 'text': return <TextElement element={element} scale={scale} samples={samples} />;
     case 'barcode128': return <BarcodeElement element={element} scale={scale} />;
     case 'barcodeI2of5': return <I2of5Element element={element} scale={scale} />;
+    case 'barcode1d': return <LinearElement element={element} scale={scale} />;
     case 'qrcode': return <QRCodeElement element={element} scale={scale} />;
     case 'datamatrix': return <DataMatrixElement element={element} scale={scale} />;
     case 'rect': return <RectElement element={element} scale={scale} />;

@@ -1,5 +1,6 @@
 import { Element, FieldBlock, Orientation, ParseResult } from './types';
 import { i2of5DigitCount, i2of5Modules } from './i2of5';
+import { Symbology, isValidLinearValue, linearModules } from './linearCodes';
 import { Code128Set, code128Modules, splitCode128Start } from './code128';
 import { compactGraphicData, decodeGraphicRows } from './graphic';
 import { decodeHexUtf8 } from './hexText';
@@ -22,13 +23,15 @@ const FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FD', 'FB', 'FH', 'FR', 'FN', '
 // Field commands the canvas can represent (plus ^B2, see isEditableFieldCommand).
 // A field using any other command (e.g. ^FH, ^B3) is kept verbatim as a 'raw'
 // element so that regenerating ZPL from the canvas never drops it.
-const EDITABLE_FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FB', 'FD', 'FR', 'BY', 'BC', 'BQ', 'BX', 'GB', 'GC', 'GD', 'GE', 'GF', 'FS']);
+const EDITABLE_FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FB', 'FD', 'FR', 'BY', 'BC', 'BE', 'BU', 'BQ', 'BX', 'GB', 'GC', 'GD', 'GE', 'GF', 'FS']);
 
 // The tokenizer reads ^B2 as cmd "B" with tail "2..." (command names are letters only)
 const isInterleaved2of5 = (cmd: string, tail: string): boolean => cmd === 'B' && tail.startsWith('2');
 
+const isCode39 = (cmd: string, tail: string): boolean => cmd === 'B' && tail.startsWith('3');
+
 const isEditableFieldCommand = (cmd: string, tail: string): boolean =>
-  EDITABLE_FIELD_COMMANDS.has(cmd) || isInterleaved2of5(cmd, tail);
+  EDITABLE_FIELD_COMMANDS.has(cmd) || isInterleaved2of5(cmd, tail) || isCode39(cmd, tail);
 
 // Text as ZebraDesigner writes it: ^FH\ (escape character \) and ^CI28 (UTF-8) before ^FD, and
 // ^CI27 right after ^FS. It is read as editable text ONLY in exactly that shape (see case 'FS');
@@ -131,6 +134,8 @@ export function parseZpl(zpl: string): ParseResult {
                         { kind: 'bqr';   orientation: string; model: number; mag: number } |
                         { kind: 'bx';    moduleSize: number; size: number | null } |
                         { kind: 'i2of5'; orientation: Orientation; height: number; printLine: boolean;
+                          lineAbove: boolean; checkDigit: boolean; moduleWidth: number; ratio: number } |
+                        { kind: 'lin'; symbology: Symbology; orientation: Orientation; height: number; printLine: boolean;
                           lineAbove: boolean; checkDigit: boolean; moduleWidth: number; ratio: number };
   let pendingBarcode: PendingBarcode | null = null;
 
@@ -267,6 +272,25 @@ export function parseZpl(zpl: string): ParseResult {
         // Barcodes reported as cmd "B" (^B1..^B9). Only Interleaved 2 of 5 is drawable:
         // ^B2 orientation, height, printLine, lineAbove, checkDigit
         case 'B': {
+          // Code 39 (^B3 orientation, Mod 43 check digit, height, line, line above)
+          if (isCode39(cmd, tail)) {
+            const p = params(tail.slice(1));
+            const orientation = ((p[0] ?? '').trim().toUpperCase() || 'N') as Orientation;
+            if (!ORIENTATIONS.has(orientation)) fieldEditable = false;
+            const height = (p[2] ?? '').trim() !== '' ? parseInt(p[2], 10) : byHeight;
+            pendingBarcode = {
+              kind: 'lin',
+              symbology: 'code39',
+              orientation,
+              height: height || byHeight,
+              printLine: (p[3] ?? 'Y').trim().toUpperCase() !== 'N',
+              lineAbove: isYes(p[4]),
+              checkDigit: isYes(p[1]),
+              moduleWidth: byModuleWidth,
+              ratio: byRatio,
+            };
+            break;
+          }
           if (!isInterleaved2of5(cmd, tail)) break;
           const p = params(tail.slice(1));
           const orientation = ((p[0] ?? '').trim().toUpperCase() || 'N') as Orientation;
@@ -326,6 +350,28 @@ export function parseZpl(zpl: string): ParseResult {
             fieldEditable = false;
           }
           pendingBarcode = { kind: 'bc128', orientation, height, printLine, moduleWidth: byModuleWidth, codeAuto: mode === 'A' };
+          break;
+        }
+
+        // EAN-13 (^BE orientation, height, line, line above) and UPC-A (^BU the same, then print the check digit)
+        case 'BE':
+        case 'BU': {
+          const p = params(tail);
+          const orientation = ((p[0] ?? '').trim().toUpperCase() || 'N') as Orientation;
+          const height = (p[1] ?? '').trim() !== '' ? parseInt(p[1], 10) || byHeight : byHeight;
+          // The generator always prints the UPC-A check digit: ^BU with it turned off stays raw
+          if (!ORIENTATIONS.has(orientation) || (cmd === 'BU' && (p[4] ?? 'Y').trim().toUpperCase() === 'N')) fieldEditable = false;
+          pendingBarcode = {
+            kind: 'lin',
+            symbology: cmd === 'BU' ? 'upca' : 'ean13',
+            orientation,
+            height,
+            printLine: (p[2] ?? 'Y').trim().toUpperCase() !== 'N',
+            lineAbove: isYes(p[3]),
+            checkDigit: false,
+            moduleWidth: byModuleWidth,
+            ratio: byRatio,
+          };
           break;
         }
 
@@ -528,6 +574,11 @@ export function parseZpl(zpl: string): ParseResult {
             }
           }
 
+          // Code 39, EAN-13 and UPC-A only take the data the printer accepts for them
+          if (fieldEditable && pendingBarcode?.kind === 'lin' && !isValidLinearValue(pendingBarcode.symbology, fieldData)) {
+            fieldEditable = false;
+          }
+
           // ^FT and ^FB are only drawable for text
           if (pendingBarcode && (fieldOrigin === 'FT' || fieldBlock)) fieldEditable = false;
           // Rotated text is only drawable with ^FO and without ^FB
@@ -571,6 +622,29 @@ export function parseZpl(zpl: string): ParseResult {
                 ...(bc.orientation !== 'N' ? { orientation: bc.orientation } : {}),
                 moduleWidth: bc.moduleWidth,
                 ratio: bc.ratio,
+                ...(bc.printLine ? {} : { printLine: false }),
+                ...(bc.lineAbove ? { lineAbove: true } : {}),
+                ...(bc.checkDigit ? { checkDigit: true } : {}),
+                ...dyn,
+                ...(fieldReversed ? { reversed: true } : {}),
+              });
+            } else if (pendingBarcode.kind === 'lin') {
+              const bc = pendingBarcode;
+              // Canvas box: bars length x bar height, swapped when rotated 90/270 degrees
+              const length = bc.moduleWidth * linearModules(bc.symbology, fieldData, bc.ratio, bc.checkDigit);
+              const rotated = bc.orientation === 'R' || bc.orientation === 'B';
+              elements.push({
+                id: nextId(),
+                type: 'barcode1d',
+                x: fieldX,
+                y: fieldY,
+                width: Math.round(rotated ? bc.height : length),
+                height: Math.round(rotated ? length : bc.height),
+                value: fieldData,
+                symbology: bc.symbology,
+                ...(bc.orientation !== 'N' ? { orientation: bc.orientation } : {}),
+                moduleWidth: bc.moduleWidth,
+                ...(bc.symbology === 'code39' ? { ratio: bc.ratio } : {}),
                 ...(bc.printLine ? {} : { printLine: false }),
                 ...(bc.lineAbove ? { lineAbove: true } : {}),
                 ...(bc.checkDigit ? { checkDigit: true } : {}),

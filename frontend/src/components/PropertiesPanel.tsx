@@ -16,6 +16,9 @@ import {
 import { barcodeFit } from '../utils/barcodeFit';
 import { blockFit, MAX_BLOCK_LINES } from '../utils/blockFit';
 import { NumberInput } from './NumberInput';
+import {
+  CODE39_PLACEHOLDER_CHARS, Symbology, SYMBOLOGIES, hasVariable, isValidLinearValue, linearBoxPatch, symbologyOf, symbologyPatch,
+} from '../utils/linearCodes';
 import { Orientation } from '../types';
 import {
   DEFAULT_THRESHOLD, chooseImage, imagePatch, imageSources, initialImageWidth, rasterize, resizeImagePatch,
@@ -84,7 +87,9 @@ export function PropertiesPanel() {
         className="chrome-input"
         type="text"
         value={value}
-        onChange={e => updateElement(el.id, { [key]: e.target.value })}
+        onChange={e => updateElement(el.id, el.type === 'barcode1d' && key === 'value'
+          ? { value: e.target.value, ...linearBoxPatch(el, { value: e.target.value }) }
+          : { [key]: e.target.value })}
       />
     </div>
   );
@@ -517,7 +522,7 @@ export function PropertiesPanel() {
         </div>
       )}
 
-      {(el.type === 'barcode128' || el.type === 'barcodeI2of5' || el.type === 'qrcode' || el.type === 'datamatrix') && (
+      {(el.type === 'barcode128' || el.type === 'barcodeI2of5' || el.type === 'barcode1d' || el.type === 'qrcode' || el.type === 'datamatrix') && (
         <div style={sectionStyle}>
           {valueControls}
           {dynamicControls}
@@ -601,6 +606,60 @@ export function PropertiesPanel() {
               </p>
             </>
           )}
+          {el.type === 'barcode1d' && (() => {
+            const symbology = symbologyOf(el);
+            const noteKey = { ean13: 'panel.linearNoteEan13', upca: 'panel.linearNoteUpcA', code39: 'panel.linearNoteCode39' } as const;
+            const invalidKey = { ean13: 'panel.linearInvalidEan13', upca: 'panel.linearInvalidUpcA', code39: 'panel.linearInvalidCode39' } as const;
+            const symbologyLabel = { ean13: 'panel.symbologyEan13', upca: 'panel.symbologyUpcA', code39: 'panel.symbologyCode39' } as const;
+            const noteStyle: React.CSSProperties = { fontSize: 10, color: 'var(--chrome-text-faint)', margin: '4px 0 8px', lineHeight: 1.5 };
+            const value = el.value ?? '';
+            return (
+              <>
+                <div style={{ marginBottom: 8 }}>
+                  <label style={labelStyle}>{t('panel.symbology')}</label>
+                  <select aria-label={t('panel.symbology')}
+                    className="chrome-input"
+                    value={symbology}
+                    onChange={e => updateElement(el.id, symbologyPatch(el, e.target.value as Symbology))}
+                  >
+                    {SYMBOLOGIES.map(s => <option key={s} value={s}>{t(symbologyLabel[s])}</option>)}
+                  </select>
+                </div>
+                {orientationControl(next => {
+                  const wasRotated = el.orientation === 'R' || el.orientation === 'B';
+                  const isRotated = next === 'R' || next === 'B';
+                  // Turning 90 degrees swaps the footprint on the canvas
+                  updateElement(el.id, wasRotated === isRotated
+                    ? { orientation: next }
+                    : { orientation: next, width: el.height, height: el.width });
+                })}
+                {printLineControl}
+                {symbology === 'code39' && checkbox(t('panel.checkDigit39'), el.checkDigit ?? false,
+                  v => updateElement(el.id, { checkDigit: v || undefined, ...linearBoxPatch(el, { checkDigit: v }) }))}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                  <div>
+                    <label style={labelStyle} title={t('panel.barWidthTitle')}>{t('panel.barWidth')}</label>
+                    <NumberInput ariaLabel={t('panel.barWidth')} min={1} max={10} decimals={0} value={el.moduleWidth ?? 2}
+                      onCommit={moduleWidth => updateElement(el.id, { moduleWidth, ...linearBoxPatch(el, { moduleWidth }) })}
+                    />
+                  </div>
+                  {symbology === 'code39' && hasVariable(el.dynamic ? '{{}}' : value) && (
+                    <div>
+                      <label style={labelStyle} title={t('panel.charactersTitle')}>{t('panel.characters')}</label>
+                      <NumberInput ariaLabel={t('panel.characters')} min={1} max={60} decimals={0}
+                        value={el.expectedChars ?? CODE39_PLACEHOLDER_CHARS}
+                        onCommit={expectedChars => updateElement(el.id, { expectedChars, ...linearBoxPatch(el, { expectedChars }) })}
+                      />
+                    </div>
+                  )}
+                </div>
+                {!el.dynamic && !isValidLinearValue(symbology, value) && (
+                  <p role="alert" style={{ ...noteStyle, color: '#dc2626' }}>{t(invalidKey[symbology])}</p>
+                )}
+                <p style={noteStyle}>{t(noteKey[symbology])}</p>
+              </>
+            );
+          })()}
           {el.type === 'barcode128' && (
             <>
               {orientationControl(setOrientation)}

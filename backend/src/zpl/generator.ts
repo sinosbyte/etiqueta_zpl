@@ -1,5 +1,6 @@
 import { Element, GenerateRequest } from './types';
 import { i2of5DigitCount, i2of5Modules } from './i2of5';
+import { linearModules } from './linearCodes';
 import { CODE128_START } from './code128';
 import { wrapGraphicData } from './graphic';
 import { encodeHexUtf8 } from './hexText';
@@ -139,6 +140,29 @@ function generateBlock(labelWidth: number, labelHeight: number, elements: Elemen
           `${fo}${fr}^BY${moduleWidth},${ratio}^B2${orientation},${barHeight},` +
           `${yn(el.printLine ?? true)},${yn(el.lineAbove ?? false)},${yn(checkDigit)}^FD${value}^FS`,
         );
+        break;
+      }
+      case 'barcode1d': {
+        // Code 39 (^B3), EAN-13 (^BE) or UPC-A (^BU). Like Interleaved 2 of 5, the box is the bars: its length
+        // sets the bar width (^BY) and the printer adds the digits outside it
+        const value = fieldData(el);
+        const symbology = el.symbology ?? 'ean13';
+        const orientation = el.orientation ?? 'N';
+        const rotated = orientation === 'R' || orientation === 'B';
+        const length = rotated ? el.height : el.width;
+        const barHeight = Math.round(rotated ? el.width : el.height);
+        const ratio = el.ratio ?? 3;
+        const checkDigit = el.checkDigit ?? false;
+        const modules = linearModules(symbology, value, ratio, checkDigit && symbology === 'code39', el.expectedChars);
+        const moduleWidth = Math.min(10, Math.max(1, Math.round(length / modules)));
+        const line = `${yn(el.printLine ?? true)},${yn(el.lineAbove ?? false)}`;
+        if (symbology === 'code39') {
+          lines.push(`${fo}${fr}^BY${moduleWidth},${ratio}^B3${orientation},${yn(checkDigit)},${barHeight},${line}^FD${value}^FS`);
+        } else if (symbology === 'upca') {
+          lines.push(`${fo}${fr}^BY${moduleWidth}^BU${orientation},${barHeight},${line},Y^FD${value}^FS`);
+        } else {
+          lines.push(`${fo}${fr}^BY${moduleWidth}^BE${orientation},${barHeight},${line}^FD${value}^FS`);
+        }
         break;
       }
       case 'barcode128': {
