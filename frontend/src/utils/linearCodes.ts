@@ -18,12 +18,12 @@ export const DEFAULT_LINEAR_VALUE: Record<Symbology, string> = {
   code39: 'ABC-123',
 };
 
-const VARIABLE_RE = /\{\{[^}]*\}\}/g;
+const VARIABLE_RE = /\{\{[A-Za-z0-9_]*\}\}/g;
 const CODE39_DATA_RE = /^[0-9A-Z\-. $/+%]+$/;
 
 export const symbologyOf = (el: DesignElement): Symbology => el.symbology ?? 'ean13';
 
-export const hasVariable = (value: string): boolean => /\{\{[^}]*\}\}/.test(value);
+export const hasVariable = (value: string): boolean => /\{\{[A-Za-z0-9_]*\}\}/.test(value);
 
 /** Whether the printer takes this data for the symbology. Data with a {{variable}} is accepted. */
 export function isValidLinearValue(symbology: Symbology, value: string): boolean {

@@ -8,13 +8,13 @@ export const CODE39_PLACEHOLDER_CHARS = 12;
 /** EAN-13 and UPC-A are always 95 modules long: 3 + 6 x 7 + 5 + 6 x 7 + 3. */
 export const EAN_UPC_MODULES = 95;
 
-const VARIABLE_RE = /\{\{[^}]*\}\}/g;
+const VARIABLE_RE = /\{\{[A-Za-z0-9_]*\}\}/g;
 
 /** Characters Code 39 can print (the start/stop * is added by the printer). */
 const CODE39_DATA_RE = /^[0-9A-Z\-. $/+%]+$/;
 
 /** True when the data has a {{variable}}, whose real value is only known when printing. */
-export const hasVariable = (value: string): boolean => /\{\{[^}]*\}\}/.test(value);
+export const hasVariable = (value: string): boolean => /\{\{[A-Za-z0-9_]*\}\}/.test(value);
 
 /** Whether the printer takes this data for the symbology. Data with a {{variable}} is accepted: it is checked when printing. */
 export function isValidLinearValue(symbology: Symbology, value: string): boolean {

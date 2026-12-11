@@ -24,6 +24,15 @@ describe('largura dos códigos (medida no Labelary)', () => {
     expect(code39Chars('AB-{{N}}', 5)).toBe(8);
   });
 
+  it('texto com muitas chaves abertas é lido em tempo linear (alerta do CodeQL)', () => {
+    const hostile = '{{'.repeat(50000);
+    const start = Date.now();
+    code39Chars(hostile);
+    isValidLinearValue('code39', hostile);
+    expect(Date.now() - start).toBeLessThan(500);
+    expect(code39Chars('AB-{{N}}-{{ M }}', 4)).toBe(3 + 4 + 1 + 7);   // só nomes de variável contam (A-Z, 0-9, _)
+  });
+
   it('quais dados cada código aceita', () => {
     expect(isValidLinearValue('code39', 'AB-12 $/+%.')).toBe(true);
     expect(isValidLinearValue('code39', 'abc')).toBe(false);
