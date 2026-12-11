@@ -2,14 +2,14 @@ import React from 'react';
 import { useAccountStore } from '../store/useAccountStore';
 import { isAdmin, hasDesigns, managesTokens } from '../utils/admin';
 import { useDesignerStore } from '../store/useDesignerStore';
-import { ElementType } from '../types';
+import { DesignElement, ElementType } from '../types';
 import { toast } from '../store/useToastStore';
 import { askConfirm } from '../store/useDialogStore';
 import { LayersPanel } from './LayersPanel';
 import { t as translate, useT, MessageKey } from '../i18n';
 import { DEFAULT_THRESHOLD, chooseImage, imagePatch, imageSources, initialImageWidth, rasterize } from '../utils/graphic';
 
-const PALETTE: { type: ElementType; label: MessageKey; icon: React.ReactNode }[] = [
+const PALETTE: { type: ElementType; label: MessageKey; icon: React.ReactNode; fields?: Partial<DesignElement> }[] = [
   {
     type: 'text',
     label: 'element.text',
@@ -95,6 +95,34 @@ const PALETTE: { type: ElementType; label: MessageKey; icon: React.ReactNode }[]
     ),
   },
   {
+    type: 'ellipse',
+    label: 'element.ellipse',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <ellipse cx="8" cy="8" rx="6" ry="4" stroke="currentColor" strokeWidth="1.5"/>
+      </svg>
+    ),
+  },
+  {
+    type: 'ellipse',
+    label: 'element.circle',
+    fields: { width: 100, height: 100 },
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.5"/>
+      </svg>
+    ),
+  },
+  {
+    type: 'diagonal',
+    label: 'element.diagonal',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M3 13L13 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+      </svg>
+    ),
+  },
+  {
     type: 'table',
     label: 'element.table',
     icon: (
@@ -141,14 +169,14 @@ export function Sidebar({ onNavigateToMyDesigns, onNavigateToTemplates, onNaviga
   };
 
   // A picture (e.g. a logo) becomes a black and white ^GFA image
-  const handleAdd = async (type: ElementType) => {
+  const handleAdd = async (type: ElementType, fields?: Partial<DesignElement>) => {
     if (type === 'table') {
       // A page holds one table; the other page can have its own
       if (!useDesignerStore.getState().addTable(50, 50)) toast.error(translate('table.onePerPage'));
       return;
     }
     if (type !== 'image') {
-      addElement(type, 50, 50);
+      addElement(type, 50, 50, fields);
       return;
     }
     try {
@@ -180,10 +208,10 @@ export function Sidebar({ onNavigateToMyDesigns, onNavigateToTemplates, onNaviga
         <>
           <span className="panel-label" style={{ padding: '0 6px', marginBottom: 6 }}>{t('sidebar.elements')}</span>
 
-          {PALETTE.map(({ type, label, icon }) => (
+          {PALETTE.map(({ type, label, icon, fields }) => (
             <button
-              key={type}
-              onClick={() => handleAdd(type)}
+              key={label}
+              onClick={() => handleAdd(type, fields)}
               title={t('sidebar.add', { name: t(label) })}
               style={{
                 display: 'flex',

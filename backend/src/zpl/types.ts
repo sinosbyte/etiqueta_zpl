@@ -1,7 +1,7 @@
 // 'raw' holds ZPL the editor cannot represent (e.g. ^FT, ^FB, ^B2, ^CI, ~SD).
 // It is not drawn on the canvas and is emitted back verbatim, so editing the
 // canvas never drops commands the editor does not understand.
-export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'image' | 'comment' | 'raw' | 'table';
+export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'ellipse' | 'diagonal' | 'image' | 'comment' | 'raw' | 'table';
 
 export type Orientation = 'N' | 'R' | 'I' | 'B';
 
@@ -53,6 +53,7 @@ export interface Element {
   thickness?: number;  // ZPL dots; applies to line and non-filled rect border
   color?: 'B' | 'W';   // ^GB line color
   rounding?: number;   // ^GB corner rounding, 0 (none) to 8 (heaviest)
+  diagonal?: 'R' | 'L'; // diagonal line (^GD) leaning right (bottom-left to top-right) or left (top-left to bottom-right, the ZPL default); omitted = L
   qrErrorCorrection?: 'H' | 'Q' | 'M' | 'L';  // ^FD prefix of a QR code; omitted = M
   qrMagnification?: number;  // QR code ^BQ magnification, 1 to 10 dots per module; omitted = width / 33 (how designs saved before this field were sized)
   dmModuleSize?: number;  // datamatrix ^BX h: dots per module, 1 to 20; omitted = 4

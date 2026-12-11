@@ -681,6 +681,46 @@ export function PropertiesPanel() {
         </div>
       )}
 
+      {el.type === 'ellipse' && (
+        <div style={sectionStyle}>
+          {checkbox(t('panel.solidFill'), el.filled ?? false, filled => updateElement(el.id, { filled: filled || undefined }))}
+          {!el.filled && (
+            <div style={{ marginBottom: 8 }}>
+              <label style={labelStyle}>{`${t('panel.border')} ${m.label}`}</label>
+              <NumberInput ariaLabel={`${t('panel.border')} ${m.label}`} key={m.unit} min={m.min} decimals={m.decimals} step={m.step} value={m.show(el.thickness ?? 8)}
+                onCommit={v => updateElement(el.id, { thickness: Math.max(1, m.read(v)) })}
+              />
+            </div>
+          )}
+          {reverseControl}
+        </div>
+      )}
+
+      {el.type === 'diagonal' && (
+        <div style={sectionStyle}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+            <div>
+              <label style={labelStyle}>{`${t('panel.thickness')} ${m.label}`}</label>
+              <NumberInput ariaLabel={`${t('panel.thickness')} ${m.label}`} key={m.unit} min={m.min} decimals={m.decimals} step={m.step} value={m.show(el.thickness ?? 8)}
+                onCommit={v => updateElement(el.id, { thickness: Math.max(1, m.read(v)) })}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>{t('panel.lean')}</label>
+              <select aria-label={t('panel.lean')}
+                className="chrome-input"
+                value={el.diagonal === 'R' ? 'R' : 'L'}
+                onChange={e => updateElement(el.id, { diagonal: e.target.value === 'R' ? 'R' : undefined })}
+              >
+                <option value="R">{t('panel.leanRising')}</option>
+                <option value="L">{t('panel.leanFalling')}</option>
+              </select>
+            </div>
+          </div>
+          {reverseControl}
+        </div>
+      )}
+
       {el.type === 'line' && (
         <div style={sectionStyle}>
           <button

@@ -1,6 +1,6 @@
 // 'raw' holds ZPL the editor cannot represent (e.g. ^FT, ^FB, ^B2, ^CI, ~SD).
 // It is not drawn on the canvas and is emitted back verbatim.
-export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'image' | 'comment' | 'raw' | 'table';
+export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'ellipse' | 'diagonal' | 'image' | 'comment' | 'raw' | 'table';
 
 export type Orientation = 'N' | 'R' | 'I' | 'B';
 
@@ -71,6 +71,7 @@ export interface DesignElement {
   thickness?: number;
   color?: 'B' | 'W';    // ^GB line color
   rounding?: number;    // ^GB corner rounding, 0 (none) to 8 (heaviest)
+  diagonal?: 'R' | 'L'; // diagonal line (^GD) rising to the right (/) or falling to the right (\, the ZPL default); omitted = L
   qrErrorCorrection?: 'H' | 'Q' | 'M' | 'L';
   qrMagnification?: number;   // QR code ^BQ magnification, 1 to 10 dots per module; omitted = width / 33 (designs saved before this field)
   dmModuleSize?: number;      // datamatrix ^BX h: dots per module, 1 to 20; omitted = 4

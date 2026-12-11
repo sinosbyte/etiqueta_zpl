@@ -18,6 +18,8 @@ const TYPE_KEYS: Partial<Record<ElementType, MessageKey>> = {
   datamatrix: 'element.datamatrix',
   rect: 'element.rect',
   line: 'element.line',
+  ellipse: 'element.ellipse',
+  diagonal: 'element.diagonal',
   image: 'element.image',
   table: 'element.table',
 };

@@ -27,6 +27,8 @@ const DEFAULT_SIZES: Record<ElementType, { width: number; height: number }> = {
   datamatrix: { width: 48, height: 48 },
   rect: { width: 200, height: 100 },
   line: { width: 200, height: 8 },
+  ellipse: { width: 200, height: 100 },
+  diagonal: { width: 158, height: 100 },   // drawn from corner to corner, 150 + the 8 dots of thickness
   image: { width: 0, height: 0 },  // set from the picture
   comment: { width: 0, height: 0 },
   raw: { width: 0, height: 0 },
