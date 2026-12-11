@@ -24,6 +24,10 @@ const DEFAULT_SIZES: Record<ElementType, { width: number; height: number }> = {
   barcodeI2of5: { width: 270, height: 100 },
   // EAN-13: 95 modules x 2 dots
   barcode1d: { width: 190, height: 100 },
+  // 'ZPL DESIGNER 1234567890', 3 columns, security 2: 7 rows of 10 dots, ^BY2 (120 modules x 2 dots)
+  pdf417: { width: 240, height: 70 },
+  // '1234567890' is a compact symbol of 15 modules, 4 dots per module
+  aztec: { width: 60, height: 60 },
   qrcode: { width: 100, height: 100 },
   // '1234567890' is a 12 x 12 symbol, 4 dots per module
   datamatrix: { width: 48, height: 48 },
@@ -42,6 +46,8 @@ const DEFAULT_VALUES: Partial<Record<ElementType, Partial<DesignElement>>> = {
   barcode128: { value: '123456789', moduleWidth: 2 },
   barcodeI2of5: { value: '17896380197511', moduleWidth: 2, ratio: 3 },
   barcode1d: { value: '789123456789', symbology: 'ean13', moduleWidth: 2 },
+  pdf417: { value: 'ZPL DESIGNER 1234567890', moduleWidth: 2, pdfColumns: 3, pdfSecurity: 2, pdfRowHeight: 10 },
+  aztec: { value: '1234567890', aztecMagnification: 4 },
   qrcode: { value: 'https://example.com' },
   datamatrix: { value: '1234567890', dmModuleSize: 4 },
 };

@@ -56,6 +56,12 @@ export function loadEncoder(): Promise<void> {
   return loading;
 }
 
+/** Runs the encoder for another symbology (PDF417, Aztec); null while it is loading. Throws when it cannot encode the data. */
+export function rawEncode(options: Record<string, unknown>): RawSymbol | null {
+  if (!encoder) { void loadEncoder(); return null; }
+  return encoder.raw(options)[0];
+}
+
 // ---- the symbol ---------------------------------------------------------------------------------
 
 export interface DmSymbol {

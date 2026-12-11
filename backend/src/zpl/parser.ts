@@ -5,6 +5,11 @@ import { Code128Set, code128Modules, splitCode128Start } from './code128';
 import { compactGraphicData, decodeGraphicRows } from './graphic';
 import { decodeHexUtf8 } from './hexText';
 import {
+  AZTEC_MAX_ECC, AZTEC_MAX_MAGNIFICATION, AZTEC_MIN_MAGNIFICATION, AZTEC_PARSED_MODULES, PDF417_MAX_COLUMNS, PDF417_MAX_MODULE,
+  PDF417_MAX_ROW_HEIGHT, PDF417_MAX_ROWS, PDF417_MAX_SECURITY, PDF417_MIN_COLUMNS, PDF417_MIN_ROW_HEIGHT, PDF417_MIN_ROWS,
+  PDF417_PARSED_ROWS, pdf417Modules,
+} from './twoDCodes';
+import {
   DATAMATRIX_MAX_MODULE, DATAMATRIX_MIN_MODULE, DATAMATRIX_PARSED_MODULES, DATAMATRIX_SIZES,
 } from './datamatrix';
 
@@ -23,15 +28,17 @@ const FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FD', 'FB', 'FH', 'FR', 'FN', '
 // Field commands the canvas can represent (plus ^B2, see isEditableFieldCommand).
 // A field using any other command (e.g. ^FH, ^B3) is kept verbatim as a 'raw'
 // element so that regenerating ZPL from the canvas never drops it.
-const EDITABLE_FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FB', 'FD', 'FR', 'BY', 'BC', 'BE', 'BU', 'BQ', 'BX', 'GB', 'GC', 'GD', 'GE', 'GF', 'FS']);
+const EDITABLE_FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FB', 'FD', 'FR', 'BY', 'BC', 'BE', 'BU', 'BQ', 'BX', 'BO', 'GB', 'GC', 'GD', 'GE', 'GF', 'FS']);
 
 // The tokenizer reads ^B2 as cmd "B" with tail "2..." (command names are letters only)
 const isInterleaved2of5 = (cmd: string, tail: string): boolean => cmd === 'B' && tail.startsWith('2');
 
 const isCode39 = (cmd: string, tail: string): boolean => cmd === 'B' && tail.startsWith('3');
 
+const isPdf417 = (cmd: string, tail: string): boolean => cmd === 'B' && tail.startsWith('7');
+
 const isEditableFieldCommand = (cmd: string, tail: string): boolean =>
-  EDITABLE_FIELD_COMMANDS.has(cmd) || isInterleaved2of5(cmd, tail) || isCode39(cmd, tail);
+  EDITABLE_FIELD_COMMANDS.has(cmd) || isInterleaved2of5(cmd, tail) || isCode39(cmd, tail) || isPdf417(cmd, tail);
 
 // Text as ZebraDesigner writes it: ^FH\ (escape character \) and ^CI28 (UTF-8) before ^FD, and
 // ^CI27 right after ^FS. It is read as editable text ONLY in exactly that shape (see case 'FS');
@@ -135,6 +142,8 @@ export function parseZpl(zpl: string): ParseResult {
                         { kind: 'bx';    moduleSize: number; size: number | null } |
                         { kind: 'i2of5'; orientation: Orientation; height: number; printLine: boolean;
                           lineAbove: boolean; checkDigit: boolean; moduleWidth: number; ratio: number } |
+                        { kind: 'pdf417'; moduleWidth: number; rowHeight: number; security: number; columns: number; rows: number | null } |
+                        { kind: 'aztec'; magnification: number; ecc: number } |
                         { kind: 'lin'; symbology: Symbology; orientation: Orientation; height: number; printLine: boolean;
                           lineAbove: boolean; checkDigit: boolean; moduleWidth: number; ratio: number };
   let pendingBarcode: PendingBarcode | null = null;
@@ -291,6 +300,30 @@ export function parseZpl(zpl: string): ParseResult {
             };
             break;
           }
+          // PDF417 (^B7 orientation, row height, security level, columns, rows, truncate). Only what the generator
+          // writes is editable: unturned, every value given except the rows, untruncated. Without the columns
+          // the printer picks them and prints a width the editor cannot know, so that stays raw.
+          if (isPdf417(cmd, tail)) {
+            const p = params(tail.slice(1)).map(v => v.trim());
+            const num = (v: string | undefined): number => (v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN);
+            const rowHeight = num(p[1]);
+            const security = (p[2] ?? '') === '' ? 0 : num(p[2]);
+            const columns = num(p[3]);
+            const rows = (p[4] ?? '') === '' ? null : num(p[4]);
+            const ok = ((p[0] ?? '').toUpperCase() || 'N') === 'N'
+              && rowHeight >= PDF417_MIN_ROW_HEIGHT && rowHeight <= PDF417_MAX_ROW_HEIGHT
+              && security >= 0 && security <= PDF417_MAX_SECURITY
+              && columns >= PDF417_MIN_COLUMNS && columns <= PDF417_MAX_COLUMNS
+              && (rows === null || (rows >= PDF417_MIN_ROWS && rows <= PDF417_MAX_ROWS))
+              && ((p[5] ?? '') === '' || p[5].toUpperCase() === 'N')
+              && p.length <= 6;
+            if (!ok) fieldEditable = false;
+            pendingBarcode = {
+              kind: 'pdf417', moduleWidth: byModuleWidth, rowHeight: ok ? rowHeight : 10, security: ok ? security : 0,
+              columns: ok ? columns : 3, rows: ok ? rows : null,
+            };
+            break;
+          }
           if (!isInterleaved2of5(cmd, tail)) break;
           const p = params(tail.slice(1));
           const orientation = ((p[0] ?? '').trim().toUpperCase() || 'N') as Orientation;
@@ -372,6 +405,26 @@ export function parseZpl(zpl: string): ParseResult {
             moduleWidth: byModuleWidth,
             ratio: byRatio,
           };
+          break;
+        }
+
+        // Aztec (^BO orientation, magnification, extended channel, error control, menu symbol, symbols, id).
+        // Only what the generator writes is editable: unturned, no extended channel, no menu symbol, one
+        // symbol, an error control of 0 (the default) or 1 to 99 percent.
+        case 'BO': {
+          const p = params(tail).map(v => v.trim());
+          const mag = (p[1] ?? '') === '' ? 1 : (/^\d+$/.test(p[1]) ? Number(p[1]) : NaN);
+          const ecc = (p[3] ?? '') === '' ? 0 : (/^\d+$/.test(p[3]) ? Number(p[3]) : NaN);
+          const ok = ((p[0] ?? '').toUpperCase() || 'N') === 'N'
+            && mag >= AZTEC_MIN_MAGNIFICATION && mag <= AZTEC_MAX_MAGNIFICATION
+            && ((p[2] ?? '') === '' || p[2].toUpperCase() === 'N')
+            && ecc >= 0 && ecc <= AZTEC_MAX_ECC
+            && ((p[4] ?? '') === '' || p[4].toUpperCase() === 'N')
+            && ((p[5] ?? '') === '' || p[5] === '1')
+            && (p[6] ?? '') === ''
+            && p.length <= 7;
+          if (!ok) fieldEditable = false;
+          pendingBarcode = { kind: 'aztec', magnification: ok ? mag : 1, ecc: ok ? ecc : 0 };
           break;
         }
 
@@ -648,6 +701,41 @@ export function parseZpl(zpl: string): ParseResult {
                 ...(bc.printLine ? {} : { printLine: false }),
                 ...(bc.lineAbove ? { lineAbove: true } : {}),
                 ...(bc.checkDigit ? { checkDigit: true } : {}),
+                ...dyn,
+                ...(fieldReversed ? { reversed: true } : {}),
+              });
+            } else if (pendingBarcode.kind === 'pdf417') {
+              const bc = pendingBarcode;
+              // The rows depend on the data (the editor works them out); the width is fixed by the columns
+              elements.push({
+                id: nextId(),
+                type: 'pdf417',
+                x: fieldX,
+                y: fieldY,
+                width: bc.moduleWidth * pdf417Modules(bc.columns),
+                height: (bc.rows ?? PDF417_PARSED_ROWS) * bc.rowHeight,
+                value: fieldData,
+                moduleWidth: bc.moduleWidth,
+                pdfColumns: bc.columns,
+                pdfRowHeight: bc.rowHeight,
+                ...(bc.security !== 0 ? { pdfSecurity: bc.security } : {}),
+                ...(bc.rows !== null ? { pdfRows: bc.rows } : {}),
+                ...dyn,
+                ...(fieldReversed ? { reversed: true } : {}),
+              });
+            } else if (pendingBarcode.kind === 'aztec') {
+              const bc = pendingBarcode;
+              const side = bc.magnification * AZTEC_PARSED_MODULES;
+              elements.push({
+                id: nextId(),
+                type: 'aztec',
+                x: fieldX,
+                y: fieldY,
+                width: side,
+                height: side,
+                value: fieldData,
+                aztecMagnification: bc.magnification,
+                ...(bc.ecc !== 0 ? { aztecEcc: bc.ecc } : {}),
                 ...dyn,
                 ...(fieldReversed ? { reversed: true } : {}),
               });

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { DATAMATRIX_MAX_MODULE, DATAMATRIX_MIN_MODULE, DATAMATRIX_SIZES } from './datamatrix';
 import {
+  AZTEC_MAX_ECC, AZTEC_MAX_MAGNIFICATION, AZTEC_MIN_MAGNIFICATION, PDF417_MAX_COLUMNS, PDF417_MAX_ROW_HEIGHT, PDF417_MAX_ROWS,
+  PDF417_MAX_SECURITY, PDF417_MIN_COLUMNS, PDF417_MIN_ROW_HEIGHT, PDF417_MIN_ROWS,
+} from './twoDCodes';
+import {
   MAX_ELEMENTS, MAX_TABLE_CELLS, tableCells, TABLE_FIELD_PATTERN, TABLE_MAX_CAPACITY, TABLE_MAX_COLUMNS, TABLE_MAX_ROW_HEIGHT, TABLE_MIN_ROW_HEIGHT,
 } from './table';
 
@@ -28,7 +32,7 @@ export const PagesSchema = z.array(z.object({ mode: z.enum(['first', 'repeat']) 
  */
 export const ElementSchema = z.object({
   id: z.string(),
-  type: z.enum(['text', 'barcode128', 'barcodeI2of5', 'barcode1d', 'qrcode', 'datamatrix', 'rect', 'line', 'ellipse', 'diagonal', 'image', 'comment', 'raw', 'table']),
+  type: z.enum(['text', 'barcode128', 'barcodeI2of5', 'barcode1d', 'pdf417', 'aztec', 'qrcode', 'datamatrix', 'rect', 'line', 'ellipse', 'diagonal', 'image', 'comment', 'raw', 'table']),
   x: z.number(),
   y: z.number(),
   width: z.number(),
@@ -48,6 +52,12 @@ export const ElementSchema = z.object({
   qrMagnification: z.number().int().min(1).max(10).optional(),
   dmModuleSize: z.number().int().min(DATAMATRIX_MIN_MODULE).max(DATAMATRIX_MAX_MODULE).optional(),
   dmSize: z.number().int().refine(n => DATAMATRIX_SIZES.includes(n), 'Not a square ECC 200 Data Matrix size').optional(),
+  pdfColumns: z.number().int().min(PDF417_MIN_COLUMNS).max(PDF417_MAX_COLUMNS).optional(),
+  pdfRows: z.number().int().min(PDF417_MIN_ROWS).max(PDF417_MAX_ROWS).optional(),
+  pdfRowHeight: z.number().int().min(PDF417_MIN_ROW_HEIGHT).max(PDF417_MAX_ROW_HEIGHT).optional(),
+  pdfSecurity: z.number().int().min(0).max(PDF417_MAX_SECURITY).optional(),
+  aztecMagnification: z.number().int().min(AZTEC_MIN_MAGNIFICATION).max(AZTEC_MAX_MAGNIFICATION).optional(),
+  aztecEcc: z.number().int().min(1).max(AZTEC_MAX_ECC).optional(),
   origin: z.literal('FT').optional(),
   hexUtf8: z.boolean().optional(),
   block: z.object({

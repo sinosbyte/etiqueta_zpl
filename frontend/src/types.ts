@@ -1,6 +1,6 @@
 // 'raw' holds ZPL the editor cannot represent (e.g. ^FT, ^FB, ^B2, ^CI, ~SD).
 // It is not drawn on the canvas and is emitted back verbatim.
-export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'barcode1d' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'ellipse' | 'diagonal' | 'image' | 'comment' | 'raw' | 'table';
+export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'barcode1d' | 'pdf417' | 'aztec' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'ellipse' | 'diagonal' | 'image' | 'comment' | 'raw' | 'table';
 
 export type Orientation = 'N' | 'R' | 'I' | 'B';
 
@@ -74,6 +74,12 @@ export interface DesignElement {
   diagonal?: 'R' | 'L'; // diagonal line (^GD) rising to the right (/) or falling to the right (\, the ZPL default); omitted = L
   qrErrorCorrection?: 'H' | 'Q' | 'M' | 'L';
   qrMagnification?: number;   // QR code ^BQ magnification, 1 to 10 dots per module; omitted = width / 33 (designs saved before this field)
+  pdfColumns?: number;        // pdf417 ^B7 c: columns of data, 1 to 30; omitted = 3
+  pdfRows?: number;           // pdf417 ^B7 r: rows, 3 to 90; omitted = as many as the data needs
+  pdfRowHeight?: number;      // pdf417 ^B7 h: dots per row; omitted = 10
+  pdfSecurity?: number;       // pdf417 ^B7 s: security level 0 to 8; omitted = 0
+  aztecMagnification?: number; // aztec ^BO b: dots per module, 1 to 10; omitted = 4
+  aztecEcc?: number;          // aztec ^BO d: error control, 1 to 99 percent; omitted = the printer default (23% + 3 words)
   dmModuleSize?: number;      // datamatrix ^BX h: dots per module, 1 to 20; omitted = 4
   dmSize?: number;            // datamatrix symbol side in modules (^BX c,r, a square ECC 200 size); omitted = the printer takes the smallest that fits
   origin?: 'FT';              // text positioned with ^FT (baseline); x/y stay the top-left
