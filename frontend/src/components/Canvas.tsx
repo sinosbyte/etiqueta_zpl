@@ -8,6 +8,8 @@ import { useMeasure } from '../store/useUnitStore';
 import { elementBox } from '../utils/zplText';
 import { DesignElement, isRawField } from '../types';
 import { ResizeHandle } from './ResizeHandle';
+import { RULER_THICKNESS, Rulers } from './Rulers';
+import { useRulerStore } from '../store/useRulerStore';
 import { TextElement } from './elements/TextElement';
 import { BarcodeElement } from './elements/BarcodeElement';
 import { I2of5Element } from './elements/I2of5Element';
@@ -273,6 +275,7 @@ function PageSurface({ index, elements, zoom, gridStep, groupOffset, showHeader,
   const active = useDesignerStore(s => s.activePage === index);
   const mode = useDesignerStore(s => s.pages[index]?.mode);
   const guides = useDesignerStore(s => s.guides);
+  const showRulers = useRulerStore(s => s.show);
   const { setNodeRef } = useDroppable({ id: index === 0 ? 'canvas' : `canvas-${index}` });
 
   const canvasWidth = labelWidth * zoom;
@@ -354,7 +357,15 @@ function PageSurface({ index, elements, zoom, gridStep, groupOffset, showHeader,
     </div>
   );
 
-  if (!showHeader) return notice ? <>{label}{notice}</> : label;
+  // With rulers the label sits in a frame, with room above it and to its left for them
+  const framed = showRulers ? (
+    <div style={{ position: 'relative', width: canvasWidth, margin: `${RULER_THICKNESS}px auto 0` }}>
+      {label}
+      <Rulers width={labelWidth} height={labelHeight} zoom={zoom} />
+    </div>
+  ) : label;
+
+  if (!showHeader) return notice ? <>{framed}{notice}</> : framed;
 
   return (
     <section style={{ width: canvasWidth, margin: index === 0 ? '0 auto' : '28px auto 0' }}>
@@ -390,7 +401,7 @@ function PageSurface({ index, elements, zoom, gridStep, groupOffset, showHeader,
           </button>
         )}
       </div>
-      {label}
+      {framed}
       {notice}
     </section>
   );
@@ -534,6 +545,7 @@ export function Canvas() {
 
   // Grid dots: every grid step, or every 2, 4… steps when they would be too dense to see; none when the grid is hidden
   const showGrid = useDesignerStore(s => s.showGrid);
+  const showRulers = useRulerStore(s => s.show);
   const gridStep = showGrid ? visibleGridStep(gridSize, zoom).px : 0;
 
   const showHeader = pages.length > 1;
@@ -549,7 +561,7 @@ export function Canvas() {
       <div
         ref={wrapperRef}
         className="h-full overflow-auto p-4"
-        style={{ cursor: isPanning ? 'grabbing' : undefined, background: 'var(--canvas-bg)' }}
+        style={{ cursor: isPanning ? 'grabbing' : undefined, background: 'var(--canvas-bg)', ...(showRulers && { paddingLeft: 16 + RULER_THICKNESS }) }}
         onMouseDown={handleMouseDown}
         onContextMenu={e => e.preventDefault()}
       >

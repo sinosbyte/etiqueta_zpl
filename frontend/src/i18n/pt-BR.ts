@@ -16,6 +16,7 @@ export const ptBR: Record<keyof typeof en, string> = {
   'toolbar.redo': 'Refazer (Ctrl+Shift+Z)',
   'toolbar.snapElements': 'Ímã nos elementos (magnético): {state}. Segure Alt ao arrastar para posicionar livremente',
   'toolbar.snapGrid': 'Ímã na grade: {state}. Os elementos encaixam no passo da grade, mesmo com a grade oculta. Segure Alt ao arrastar para posicionar livremente',
+  'toolbar.showRulers': 'Mostrar as réguas: {state}. Na borda de cima e na da esquerda da etiqueta, em mm ou pontos como os campos',
   'toolbar.showGrid': 'Mostrar a grade: {state}. Só a exibição dos pontos; o ímã na grade funciona com ela oculta',
   'toolbar.gridEvery': 'Neste zoom os pontos aparecem a cada {shown} mm para não ficarem densos demais; o ímã continua encaixando a cada {step} mm',
   'canvas.dragAltHint': 'Alt: livre',
