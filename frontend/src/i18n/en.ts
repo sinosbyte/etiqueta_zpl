@@ -13,6 +13,7 @@ export const en = {
   'toolbar.undo': 'Undo (Ctrl+Z)',
   'toolbar.redo': 'Redo (Ctrl+Shift+Z)',
   'toolbar.snapElements': 'Snap to elements (magnetic): {state}. Hold Alt while dragging to place freely',
+  'toolbar.showRulers': 'Show the rulers: {state}. Along the top and left edge of the label, in mm or dots like the fields',
   'toolbar.showGrid': 'Show the grid: {state}. Only the drawing of the dots; snapping to the grid works with it hidden',
   'toolbar.gridEvery': 'At this zoom the dots are drawn every {shown} mm so they are not too dense; snapping still uses {step} mm',
   'canvas.dragAltHint': 'Alt: free',

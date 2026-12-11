@@ -11,6 +11,7 @@ import { extractVariables, substituteVariables } from '../utils/variables';
 import { useIsDirty } from '../hooks/useUnsavedChanges';
 import { requestLogout } from '../utils/logout';
 import { GRID_STEPS, visibleGridStep } from '../utils/snap';
+import { useRulerStore } from '../store/useRulerStore';
 import { dotsToMm } from '../utils/units';
 import { useLangStore, useT } from '../i18n';
 import { LanguageSelect } from './LanguageSelect';
@@ -26,6 +27,8 @@ interface Props {
 }
 
 export function Toolbar({ onNavigateToMyDesigns }: Props) {
+  const showRulers = useRulerStore(s => s.show);
+  const toggleRulers = useRulerStore(s => s.toggle);
   const {
     labelWidth, labelHeight, setLabelSize,
     elements, selectedIds, selectedId,
@@ -226,6 +229,21 @@ export function Toolbar({ onNavigateToMyDesigns }: Props) {
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
             <rect x="1.5" y="1.5" width="11" height="11" rx="1" stroke="currentColor" strokeWidth="1.2"/>
             <path d="M5.2 1.5v11M8.8 1.5v11M1.5 5.2h11M1.5 8.8h11" stroke="currentColor" strokeWidth="0.9"/>
+          </svg>
+        </button>
+
+        {/* Rulers along the top and left edge of the label */}
+        <button
+          className={`chrome-icon-btn${showRulers ? ' active' : ''}`}
+          onClick={toggleRulers}
+          title={t('toolbar.showRulers', { state: t(showRulers ? 'common.on' : 'common.off') })}
+          aria-label={t('toolbar.showRulers', { state: t(showRulers ? 'common.on' : 'common.off') })}
+          aria-pressed={showRulers}
+          data-testid="toolbar-show-rulers"
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M1.5 4.5h11v5h-11z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"/>
+            <path d="M4 4.5v2M6.5 4.5v3M9 4.5v2M11 4.5v1" stroke="currentColor" strokeWidth="1"/>
           </svg>
         </button>
 
