@@ -543,7 +543,7 @@ test('keeps ^FT/^FB barcodes and boxes as raw ZPL', () => {
   expect(parsed.elements.map(e => e.type)).toEqual(['raw', 'raw']);
 });
 
-test('keeps ^FO with justification and barcodes the editor does not draw (^B7) as raw ZPL', () => {
-  const parsed = parseZpl('^XA\n^FO10,10,1^A0N,30,30^FDRight^FS\n^FO10,100^B7N,8,0,10,5,N^FDABC^FS\n^XZ');
+test('keeps ^FO with justification and barcodes the editor does not draw (^B9) as raw ZPL', () => {
+  const parsed = parseZpl('^XA\n^FO10,10,1^A0N,30,30^FDRight^FS\n^FO10,100^B9N,100,Y,N,N^FDABC^FS\n^XZ');
   expect(parsed.elements.map(e => e.type)).toEqual(['raw', 'raw']);
 });

@@ -15,6 +15,8 @@ const TYPE_KEYS: Partial<Record<ElementType, MessageKey>> = {
   barcode128: 'element.barcode128',
   barcodeI2of5: 'element.barcodeI2of5',
   barcode1d: 'element.barcode1d',
+  pdf417: 'element.pdf417',
+  aztec: 'element.aztec',
   qrcode: 'element.qrcode',
   datamatrix: 'element.datamatrix',
   rect: 'element.rect',
@@ -42,7 +44,7 @@ export function layerList(elements: DesignElement[]): Layer[] {
     const el = elements[i];
     const typeKey = TYPE_KEYS[el.type];
     if (!typeKey) continue;
-    const hasText = el.type === 'text' || el.type === 'barcode128' || el.type === 'barcodeI2of5' || el.type === 'barcode1d' || el.type === 'qrcode' || el.type === 'datamatrix';
+    const hasText = el.type === 'text' || el.type === 'barcode128' || el.type === 'barcodeI2of5' || el.type === 'barcode1d' || el.type === 'qrcode' || el.type === 'datamatrix' || el.type === 'pdf417' || el.type === 'aztec';
     layers.push({ id: el.id, type: el.type, typeKey, detail: hasText ? shorten(displayValue(el) ?? '') : '' });
   }
   return layers;

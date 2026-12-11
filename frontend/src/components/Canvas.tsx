@@ -16,6 +16,7 @@ import { I2of5Element } from './elements/I2of5Element';
 import { LinearElement } from './elements/LinearElement';
 import { QRCodeElement } from './elements/QRCodeElement';
 import { DataMatrixElement } from './elements/DataMatrixElement';
+import { AztecElement, Pdf417Element } from './elements/TwoDElement';
 import { TableElement } from './elements/TableElement';
 import { pageOf } from '../utils/pages';
 import { requestRemovePage } from '../utils/pageActions';
@@ -91,7 +92,7 @@ function GapMarker({ guide: g, zoom }: { guide: Guide; zoom: number }) {
 function ElementRenderer({ element, scale }: { element: DesignElement; scale: number }) {
   const samples = useDesignerStore(s => (s.showSamples ? s.sampleValues : null));
   const allSamples = useDesignerStore(s => s.sampleValues);
-  if (samples && (element.type === 'barcode128' || element.type === 'barcodeI2of5' || element.type === 'barcode1d' || element.type === 'qrcode' || element.type === 'datamatrix')) {
+  if (samples && (element.type === 'barcode128' || element.type === 'barcodeI2of5' || element.type === 'barcode1d' || element.type === 'qrcode' || element.type === 'datamatrix' || element.type === 'pdf417' || element.type === 'aztec')) {
     element = withSampleValue(element, samples);
   }
   switch (element.type) {
@@ -101,6 +102,8 @@ function ElementRenderer({ element, scale }: { element: DesignElement; scale: nu
     case 'barcode1d': return <LinearElement element={element} scale={scale} />;
     case 'qrcode': return <QRCodeElement element={element} scale={scale} />;
     case 'datamatrix': return <DataMatrixElement element={element} scale={scale} />;
+    case 'pdf417': return <Pdf417Element element={element} scale={scale} />;
+    case 'aztec': return <AztecElement element={element} scale={scale} />;
     case 'rect': return <RectElement element={element} scale={scale} />;
     case 'line': return <LineElement element={element} scale={scale} />;
     case 'ellipse': return <EllipseElement element={element} scale={scale} />;

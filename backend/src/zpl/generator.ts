@@ -1,6 +1,12 @@
 import { Element, GenerateRequest } from './types';
 import { i2of5DigitCount, i2of5Modules } from './i2of5';
 import { linearModules } from './linearCodes';
+import {
+  AZTEC_DEFAULT_MAGNIFICATION, AZTEC_MAX_ECC, AZTEC_MAX_MAGNIFICATION, AZTEC_MIN_MAGNIFICATION, PDF417_DEFAULT_COLUMNS,
+  PDF417_DEFAULT_MODULE, PDF417_DEFAULT_ROW_HEIGHT, PDF417_DEFAULT_SECURITY, PDF417_MAX_COLUMNS, PDF417_MAX_MODULE,
+  PDF417_MAX_ROW_HEIGHT, PDF417_MAX_ROWS, PDF417_MAX_SECURITY, PDF417_MIN_COLUMNS, PDF417_MIN_MODULE, PDF417_MIN_ROW_HEIGHT,
+  PDF417_MIN_ROWS, clampInt,
+} from './twoDCodes';
 import { CODE128_START } from './code128';
 import { wrapGraphicData } from './graphic';
 import { encodeHexUtf8 } from './hexText';
@@ -195,6 +201,22 @@ function generateBlock(labelWidth: number, labelHeight: number, elements: Elemen
           Math.min(DATAMATRIX_MAX_MODULE, Math.round(el.dmModuleSize ?? DATAMATRIX_DEFAULT_MODULE)));
         const side = el.dmSize !== undefined && DATAMATRIX_SIZES.includes(el.dmSize) ? `,${el.dmSize},${el.dmSize}` : '';
         lines.push(`${fo}${fr}^BXN,${moduleSize},200${side}^FD${fieldData(el)}^FS`);
+        break;
+      }
+      case 'pdf417': {
+        // The width is fixed by the columns (69 + 17 per column, modules); the rows follow the data unless asked for
+        const w = clampInt(el.moduleWidth, PDF417_MIN_MODULE, PDF417_MAX_MODULE, PDF417_DEFAULT_MODULE);
+        const h = clampInt(el.pdfRowHeight, PDF417_MIN_ROW_HEIGHT, PDF417_MAX_ROW_HEIGHT, PDF417_DEFAULT_ROW_HEIGHT);
+        const s = clampInt(el.pdfSecurity, 0, PDF417_MAX_SECURITY, PDF417_DEFAULT_SECURITY);
+        const c = clampInt(el.pdfColumns, PDF417_MIN_COLUMNS, PDF417_MAX_COLUMNS, PDF417_DEFAULT_COLUMNS);
+        const r = el.pdfRows !== undefined ? clampInt(el.pdfRows, PDF417_MIN_ROWS, PDF417_MAX_ROWS, PDF417_MIN_ROWS) : '';
+        lines.push(`${fo}${fr}^BY${w}^B7N,${h},${s},${c},${r},N^FD${fieldData(el)}^FS`);
+        break;
+      }
+      case 'aztec': {
+        const mag = clampInt(el.aztecMagnification, AZTEC_MIN_MAGNIFICATION, AZTEC_MAX_MAGNIFICATION, AZTEC_DEFAULT_MAGNIFICATION);
+        const ecc = clampInt(el.aztecEcc, 0, AZTEC_MAX_ECC, 0);
+        lines.push(`${fo}${fr}^BON,${mag},N,${ecc},N,1^FD${fieldData(el)}^FS`);
         break;
       }
       case 'rect': {

@@ -60,6 +60,27 @@ const PALETTE: { type: ElementType; label: MessageKey; icon: React.ReactNode; fi
     ),
   },
   {
+    type: 'pdf417',
+    label: 'element.pdf417',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <rect x="1.5" y="3" width="13" height="10" stroke="currentColor" strokeWidth="1.2"/>
+        <path d="M3 5h4M9 5h4M3 7h2M6 7h5M12 7h1M3 9h5M10 9h3M3 11h3M8 11h5" stroke="currentColor" strokeWidth="1"/>
+      </svg>
+    ),
+  },
+  {
+    type: 'aztec',
+    label: 'element.aztec',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <rect x="2.5" y="2.5" width="11" height="11" stroke="currentColor" strokeWidth="1.2"/>
+        <rect x="5" y="5" width="6" height="6" stroke="currentColor" strokeWidth="1.2"/>
+        <rect x="7" y="7" width="2" height="2" fill="currentColor"/>
+      </svg>
+    ),
+  },
+  {
     type: 'qrcode',
     label: 'element.qrcode',
     icon: (

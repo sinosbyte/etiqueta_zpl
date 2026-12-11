@@ -4,6 +4,7 @@ import { splitVariables } from './variables';
 import { code128Width } from './code128';
 import { qrBoxSide } from './qr';
 import { dmBoxSide } from './datamatrix';
+import { aztecBoxSide, pdfBox } from './twoDCodes';
 import { isQuarterTurn, turnedSize } from './rotation';
 import { tableBox } from './tableBox';
 
@@ -218,6 +219,11 @@ export function elementBox(el: DesignElement, samples?: Record<string, string> |
   if (el.type === 'datamatrix') {
     // Always the printed symbol: modules x module size
     const side = dmBoxSide(el, samples);
+    return { width: side, height: side };
+  }
+  if (el.type === 'pdf417') return pdfBox(el, samples);
+  if (el.type === 'aztec') {
+    const side = aztecBoxSide(el, samples);
     return { width: side, height: side };
   }
   if (el.type === 'qrcode') {

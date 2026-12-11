@@ -13,6 +13,12 @@ import {
   DATAMATRIX_SIZES, DATAMATRIX_MAX_MODULE, DATAMATRIX_MIN_MODULE, DM_PLACEHOLDER_CHARS, dmModuleSize, dmModuleSizePatch,
   dmPrinted, dmSizePatch, resizeDmPatch, useEncoder,
 } from '../utils/datamatrix';
+import {
+  AZTEC_MAX_ECC, AZTEC_MAX_MAGNIFICATION, AZTEC_MIN_MAGNIFICATION, PDF417_DEFAULT_COLUMNS, PDF417_MAX_COLUMNS,
+  PDF417_MAX_MODULE, PDF417_MAX_ROW_HEIGHT, PDF417_MAX_ROWS, PDF417_MAX_SECURITY, PDF417_MIN_COLUMNS, PDF417_MIN_MODULE,
+  PDF417_MIN_ROW_HEIGHT, PDF417_MIN_ROWS, aztecMagnification, aztecPatch, aztecPrinted, pdfColumns, pdfModuleWidth, pdfPatch,
+  pdfPrinted, pdfRowHeight, pdfSecurity, resizeAztecPatch, resizePdfPatch,
+} from '../utils/twoDCodes';
 import { barcodeFit } from '../utils/barcodeFit';
 import { blockFit, MAX_BLOCK_LINES } from '../utils/blockFit';
 import { NumberInput } from './NumberInput';
@@ -116,6 +122,10 @@ export function PropertiesPanel() {
           ? resizeQrPatch(el, patch.width ?? box.width, patch.height ?? box.height, samples)
         : el.type === 'datamatrix'
           ? resizeDmPatch(el, patch.width ?? box.width, patch.height ?? box.height, samples)
+        : el.type === 'pdf417'
+          ? resizePdfPatch(el, patch.width ?? box.width, patch.height ?? box.height, samples)
+        : el.type === 'aztec'
+          ? resizeAztecPatch(el, patch.width ?? box.width, patch.height ?? box.height, samples)
         : el.type === 'table'
           ? resizeTablePatch(el, patch.width ?? box.width, patch.height ?? box.height)
         : el.type === 'image'
@@ -522,7 +532,7 @@ export function PropertiesPanel() {
         </div>
       )}
 
-      {(el.type === 'barcode128' || el.type === 'barcodeI2of5' || el.type === 'barcode1d' || el.type === 'qrcode' || el.type === 'datamatrix') && (
+      {(el.type === 'barcode128' || el.type === 'barcodeI2of5' || el.type === 'barcode1d' || el.type === 'qrcode' || el.type === 'datamatrix' || el.type === 'pdf417' || el.type === 'aztec') && (
         <div style={sectionStyle}>
           {valueControls}
           {dynamicControls}
@@ -560,6 +570,103 @@ export function PropertiesPanel() {
                   <p style={warnStyle}>{printed.fixed ? t('panel.dmNoFit', { n: printed.modules }) : t('panel.dmCannotEncode')}</p>
                 )}
                 {encoder.failed && <p style={warnStyle}>{t('panel.dmFailed')}</p>}
+              </div>
+            );
+          })()}
+          {el.type === 'pdf417' && (() => {
+            const printed = pdfPrinted(el, samples);
+            const noteStyle: React.CSSProperties = { fontSize: 10, color: 'var(--chrome-text-faint)', margin: '4px 0 0', lineHeight: 1.5 };
+            const warnStyle: React.CSSProperties = { ...noteStyle, color: '#dc2626' };
+            const sizeText = printed
+              ? m.unit === 'mm'
+                ? `${m.show(printed.width).toLocaleString()} × ${m.show(printed.height).toLocaleString()} mm`
+                : `${printed.width} × ${printed.height} pt`
+              : '';
+            const change = (over: Partial<typeof el>) => updateElement(el.id, pdfPatch(el, over, samples));
+            return (
+              <div style={{ marginBottom: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                  <div>
+                    <label style={labelStyle} title={t('panel.barWidthTitle')}>{t('panel.barWidth')}</label>
+                    <NumberInput ariaLabel={t('panel.barWidth')} min={PDF417_MIN_MODULE} max={PDF417_MAX_MODULE} decimals={0} value={pdfModuleWidth(el)}
+                      onCommit={moduleWidth => change({ moduleWidth })}
+                    />
+                  </div>
+                  <div>
+                    <label style={labelStyle} title={t('panel.pdfRowHeightTitle')}>{t('panel.pdfRowHeight')}</label>
+                    <NumberInput ariaLabel={t('panel.pdfRowHeight')} min={PDF417_MIN_ROW_HEIGHT} max={PDF417_MAX_ROW_HEIGHT} decimals={0} value={pdfRowHeight(el)}
+                      onCommit={pdfRowHeightValue => change({ pdfRowHeight: pdfRowHeightValue })}
+                    />
+                  </div>
+                  <div>
+                    <label style={labelStyle} title={t('panel.pdfColumnsTitle')}>{t('panel.pdfColumns')}</label>
+                    <NumberInput ariaLabel={t('panel.pdfColumns')} min={PDF417_MIN_COLUMNS} max={PDF417_MAX_COLUMNS} decimals={0} value={pdfColumns(el)}
+                      onCommit={columns => change({ pdfColumns: columns })}
+                    />
+                  </div>
+                  <div>
+                    <label style={labelStyle} title={t('panel.pdfSecurityTitle')}>{t('panel.pdfSecurity')}</label>
+                    <NumberInput ariaLabel={t('panel.pdfSecurity')} min={0} max={PDF417_MAX_SECURITY} decimals={0} value={pdfSecurity(el)}
+                      onCommit={security => change({ pdfSecurity: security === 0 ? undefined : security })}
+                    />
+                  </div>
+                </div>
+                {checkbox(t('panel.pdfFixRows'), el.pdfRows !== undefined,
+                  v => change({ pdfRows: v ? Math.max(PDF417_MIN_ROWS, Math.min(PDF417_MAX_ROWS, printed?.rows ?? 10)) : undefined }))}
+                {el.pdfRows !== undefined && (
+                  <div style={{ marginBottom: 8 }}>
+                    <label style={labelStyle}>{t('panel.pdfRows')}</label>
+                    <NumberInput ariaLabel={t('panel.pdfRows')} min={PDF417_MIN_ROWS} max={PDF417_MAX_ROWS} decimals={0} value={el.pdfRows}
+                      onCommit={pdfRows => change({ pdfRows })}
+                    />
+                  </div>
+                )}
+                {printed && printed.fits && <p style={noteStyle}>{t('panel.pdfPrinted', { rows: printed.rows, size: sizeText })}</p>}
+                {printed && printed.fits && printed.estimated && (
+                  <p style={noteStyle}>{t('panel.qrEstimateNote', { chars: DM_PLACEHOLDER_CHARS })}</p>
+                )}
+                {printed && !printed.fits && <p role="alert" style={warnStyle}>{t('panel.pdfNoFit')}</p>}
+                {encoder.failed && <p style={warnStyle}>{t('panel.twoDFailed')}</p>}
+                <p style={noteStyle}>{t('panel.pdfNote', { columns: PDF417_DEFAULT_COLUMNS })}</p>
+              </div>
+            );
+          })()}
+          {el.type === 'aztec' && (() => {
+            const printed = aztecPrinted(el, samples);
+            const noteStyle: React.CSSProperties = { fontSize: 10, color: 'var(--chrome-text-faint)', margin: '4px 0 0', lineHeight: 1.5 };
+            const warnStyle: React.CSSProperties = { ...noteStyle, color: '#dc2626' };
+            const sizeText = printed
+              ? m.unit === 'mm'
+                ? `${m.show(printed.size).toLocaleString()} mm (${printed.size} pt)`
+                : `${printed.size} pt (${dotsToMm(printed.size).toLocaleString()} mm)`
+              : '';
+            const change = (over: Partial<typeof el>) => updateElement(el.id, aztecPatch(el, over, samples));
+            return (
+              <div style={{ marginBottom: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                  <div>
+                    <label style={labelStyle} title={t('panel.aztecModuleTitle')}>{t('panel.dmModuleSize')}</label>
+                    <NumberInput ariaLabel={t('panel.dmModuleSize')} min={AZTEC_MIN_MAGNIFICATION} max={AZTEC_MAX_MAGNIFICATION} decimals={0} value={aztecMagnification(el)}
+                      onCommit={magnification => change({ aztecMagnification: magnification })}
+                    />
+                  </div>
+                  <div>
+                    <label style={labelStyle} title={t('panel.aztecEccTitle')}>{t('panel.aztecEcc')}</label>
+                    <NumberInput ariaLabel={t('panel.aztecEcc')} min={0} max={AZTEC_MAX_ECC} decimals={0} value={el.aztecEcc ?? 0}
+                      onCommit={ecc => change({ aztecEcc: ecc === 0 ? undefined : ecc })}
+                    />
+                  </div>
+                </div>
+                {printed && printed.fits && (
+                  <p style={noteStyle}>{t('panel.qrPrinted', { modules: printed.modules, size: sizeText })}</p>
+                )}
+                {printed && printed.fits && printed.estimated && (
+                  <p style={noteStyle}>{t('panel.qrEstimateNote', { chars: DM_PLACEHOLDER_CHARS })}</p>
+                )}
+                {(el.aztecEcc ?? 0) > 50 && <p style={noteStyle}>{t('panel.aztecEccHigh')}</p>}
+                {printed && !printed.fits && <p role="alert" style={warnStyle}>{t('panel.aztecNoFit')}</p>}
+                {encoder.failed && <p style={warnStyle}>{t('panel.twoDFailed')}</p>}
+                <p style={noteStyle}>{t('panel.aztecNote')}</p>
               </div>
             );
           })()}
