@@ -188,6 +188,24 @@ function generateBlock(labelWidth: number, labelHeight: number, elements: Elemen
         lines.push(`${fo}${fr}^GB${el.width},${el.height},${t}${gbExtras(el)}^FS`);
         break;
       }
+      case 'ellipse': {
+        // ^GC (circle, when both sides are equal) or ^GE: the box is the outer edge; the border grows inward
+        const w = Math.max(3, Math.round(el.width));
+        const h = Math.max(3, Math.round(el.height));
+        const t = el.filled ? Math.min(w, h) : Math.max(1, Math.min(Math.round(el.thickness ?? 8), Math.min(w, h)));
+        const color = el.color === 'W' ? ',W' : '';
+        lines.push(w === h ? `${fo}${fr}^GC${w},${t}${color}^FS` : `${fo}${fr}^GE${w},${h},${t}${color}^FS`);
+        break;
+      }
+      case 'diagonal': {
+        // ^GD draws the stroke with its thickness added to the width given: the box of the element is what is
+        // seen, so the ZPL width is the element width minus the thickness
+        const h = Math.max(3, Math.round(el.height));
+        const t = Math.max(1, Math.min(Math.round(el.thickness ?? 8), Math.max(1, Math.round(el.width) - 3)));
+        const w = Math.max(3, Math.round(el.width) - t);
+        lines.push(`${fo}${fr}^GD${w},${h},${t},${el.color === 'W' ? 'W' : 'B'},${el.diagonal === 'R' ? 'R' : 'L'}^FS`);
+        break;
+      }
       case 'image': {
         // ^GFA bitmap: value holds the hex data (possibly compressed), one row per dot of height
         const bytesPerRow = el.bytesPerRow ?? Math.ceil(el.width / 8);

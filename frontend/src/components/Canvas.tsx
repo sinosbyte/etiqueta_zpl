@@ -21,6 +21,8 @@ import { requestRemovePage } from '../utils/pageActions';
 import { useSimulationStore } from '../store/useSimulationStore';
 import { RectElement } from './elements/RectElement';
 import { LineElement } from './elements/LineElement';
+import { EllipseElement } from './elements/EllipseElement';
+import { DiagonalElement } from './elements/DiagonalElement';
 import { ImageElement } from './elements/ImageElement';
 import { usePanning } from '../hooks/usePanning';
 import { useElementResize } from '../hooks/useElementResize';
@@ -99,6 +101,8 @@ function ElementRenderer({ element, scale }: { element: DesignElement; scale: nu
     case 'datamatrix': return <DataMatrixElement element={element} scale={scale} />;
     case 'rect': return <RectElement element={element} scale={scale} />;
     case 'line': return <LineElement element={element} scale={scale} />;
+    case 'ellipse': return <EllipseElement element={element} scale={scale} />;
+    case 'diagonal': return <DiagonalElement element={element} scale={scale} />;
     case 'image': return <ImageElement element={element} scale={scale} />;
     case 'table': return <TableElement element={element} scale={scale} />;
     case 'comment': return null;

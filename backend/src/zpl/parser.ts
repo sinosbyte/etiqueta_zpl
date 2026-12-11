@@ -17,12 +17,12 @@ const QR_PREFIX_RE = /^([HQML])A,/;
 
 // Commands that belong to a field (from its first command up to ^FS).
 // Barcode commands (^B0..^BZ except ^BY) are field commands as well.
-const FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FD', 'FB', 'FH', 'FR', 'FN', 'FP', 'SN', 'SF', 'GB', 'GF', 'TB', 'FV']);
+const FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FD', 'FB', 'FH', 'FR', 'FN', 'FP', 'SN', 'SF', 'GB', 'GC', 'GD', 'GE', 'GF', 'TB', 'FV']);
 
 // Field commands the canvas can represent (plus ^B2, see isEditableFieldCommand).
 // A field using any other command (e.g. ^FH, ^B3) is kept verbatim as a 'raw'
 // element so that regenerating ZPL from the canvas never drops it.
-const EDITABLE_FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FB', 'FD', 'FR', 'BY', 'BC', 'BQ', 'BX', 'GB', 'GF', 'FS']);
+const EDITABLE_FIELD_COMMANDS = new Set(['FO', 'FT', 'A', 'FB', 'FD', 'FR', 'BY', 'BC', 'BQ', 'BX', 'GB', 'GC', 'GD', 'GE', 'GF', 'FS']);
 
 // The tokenizer reads ^B2 as cmd "B" with tail "2..." (command names are letters only)
 const isInterleaved2of5 = (cmd: string, tail: string): boolean => cmd === 'B' && tail.startsWith('2');
@@ -409,6 +409,61 @@ export function parseZpl(zpl: string): ParseResult {
             ...(fieldReversed ? { reversed: true } : {}),
           });
           // The box is complete; its trailing ^FS is a no-op
+          resetField();
+          break;
+        }
+
+        // Circle (^GC diameter, thickness, color) and ellipse (^GE width, height, thickness, color).
+        // The size is the outer edge; a thickness of half the shorter side or more is a solid shape.
+        case 'GC':
+        case 'GE': {
+          if (fieldOrigin === 'FT' || fieldBlock) fieldEditable = false;
+          if (!fieldEditable) break;  // emitted as raw at ^FS
+          const p = params(tail);
+          const round = cmd === 'GC';
+          const w = Math.min(4095, Math.max(3, parseInt(p[0], 10) || 3));
+          const h = round ? w : Math.min(4095, Math.max(3, parseInt(p[1], 10) || 3));
+          const t = Math.max(1, parseInt(p[round ? 1 : 2], 10) || 1);
+          const color = (p[round ? 2 : 3] ?? '').trim().toUpperCase();
+          const isFilled = t * 2 >= Math.min(w, h);
+          elements.push({
+            id: nextId(),
+            type: 'ellipse',
+            x: fieldX,
+            y: fieldY,
+            width: w,
+            height: h,
+            ...(isFilled ? { filled: true } : { thickness: t }),
+            ...(color === 'W' ? { color: 'W' as const } : {}),
+            ...(fieldReversed ? { reversed: true } : {}),
+          });
+          resetField();
+          break;
+        }
+
+        // Diagonal line (^GD width, height, thickness, color, orientation). The printer adds the thickness to
+        // the width, so the element is that much wider than the parameter.
+        case 'GD': {
+          if (fieldOrigin === 'FT' || fieldBlock) fieldEditable = false;
+          if (!fieldEditable) break;  // emitted as raw at ^FS
+          const p = params(tail);
+          const t = Math.max(1, parseInt(p[2], 10) || 1);
+          const w = Math.min(4095, Math.max(3, parseInt(p[0], 10) || 3));
+          const h = Math.min(4095, Math.max(3, parseInt(p[1], 10) || 3));
+          const color = (p[3] ?? '').trim().toUpperCase();
+          const lean = (p[4] ?? '').trim().toUpperCase();
+          elements.push({
+            id: nextId(),
+            type: 'diagonal',
+            x: fieldX,
+            y: fieldY,
+            width: w + t,
+            height: h,
+            thickness: t,
+            ...(lean === 'R' ? { diagonal: 'R' as const } : {}),
+            ...(color === 'W' ? { color: 'W' as const } : {}),
+            ...(fieldReversed ? { reversed: true } : {}),
+          });
           resetField();
           break;
         }

@@ -9,6 +9,8 @@ import { QRCodeElement } from './elements/QRCodeElement';
 import { DataMatrixElement } from './elements/DataMatrixElement';
 import { RectElement } from './elements/RectElement';
 import { LineElement } from './elements/LineElement';
+import { EllipseElement } from './elements/EllipseElement';
+import { DiagonalElement } from './elements/DiagonalElement';
 import { ImageElement } from './elements/ImageElement';
 
 interface Props {
@@ -30,6 +32,8 @@ function drawElement(element: DesignElement, scale: number, samples: Record<stri
     case 'datamatrix': return <DataMatrixElement element={element} scale={scale} />;
     case 'rect': return <RectElement element={element} scale={scale} />;
     case 'line': return <LineElement element={element} scale={scale} />;
+    case 'ellipse': return <EllipseElement element={element} scale={scale} />;
+    case 'diagonal': return <DiagonalElement element={element} scale={scale} />;
     case 'image': return <ImageElement element={element} scale={scale} />;
     default: return null; // comment and raw fields are not drawn, as in the editor
   }
