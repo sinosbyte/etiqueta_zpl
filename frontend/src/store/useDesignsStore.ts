@@ -159,6 +159,9 @@ export const useDesignsStore = create<DesignsStore>((set, get) => ({
     }));
     const designName = get().designs.find(d => d.id === designId)?.name ?? '';
     set({ activeDesignId: designId, activeDesignName: designName, activeVersionNumber: versionNumber, savedSignature: currentSignature() });
+    // The code shown is made again from the elements, as the generator writes it today: the saved one may be
+    // from an older version of it. What is saved on the server stays as it was until the user saves.
+    void useDesignerStore.getState().syncToCode();
   },
 
   // A template opens as a new design: nothing is saved until the user saves it under their own name
@@ -176,6 +179,7 @@ export const useDesignsStore = create<DesignsStore>((set, get) => ({
       selectedIds: [],
     }));
     set({ activeDesignId: null, activeDesignName: '', activeVersionNumber: null, versions: [], savedSignature: currentSignature() });
+    void useDesignerStore.getState().syncToCode();
   },
 
   async duplicateDesign(id, name) {
