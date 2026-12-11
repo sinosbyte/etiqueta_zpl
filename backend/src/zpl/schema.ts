@@ -28,7 +28,7 @@ export const PagesSchema = z.array(z.object({ mode: z.enum(['first', 'repeat']) 
  */
 export const ElementSchema = z.object({
   id: z.string(),
-  type: z.enum(['text', 'barcode128', 'barcodeI2of5', 'qrcode', 'datamatrix', 'rect', 'line', 'ellipse', 'diagonal', 'image', 'comment', 'raw', 'table']),
+  type: z.enum(['text', 'barcode128', 'barcodeI2of5', 'barcode1d', 'qrcode', 'datamatrix', 'rect', 'line', 'ellipse', 'diagonal', 'image', 'comment', 'raw', 'table']),
   x: z.number(),
   y: z.number(),
   width: z.number(),
@@ -65,6 +65,7 @@ export const ElementSchema = z.object({
   codeAuto: z.boolean().optional(),
   lineAbove: z.boolean().optional(),
   checkDigit: z.boolean().optional(),
+  symbology: z.enum(['code39', 'ean13', 'upca']).optional(),
   dynamic: z.boolean().optional(),
   variableName: z.string().optional(),
   bytesPerRow: z.number().int().positive().optional(),

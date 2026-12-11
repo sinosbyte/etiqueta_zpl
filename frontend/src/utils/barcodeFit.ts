@@ -5,7 +5,7 @@ import { elementBox } from './zplText';
 import { pageOf } from './pages';
 
 // Things a Code 128 must not print over
-const OBSTACLES: ReadonlySet<DesignElement['type']> = new Set(['text', 'barcode128', 'barcodeI2of5', 'qrcode', 'datamatrix', 'image']);
+const OBSTACLES: ReadonlySet<DesignElement['type']> = new Set(['text', 'barcode128', 'barcodeI2of5', 'barcode1d', 'qrcode', 'datamatrix', 'image']);
 
 export interface BarcodeFit {
   chars: number;              // characters of the value the check assumes

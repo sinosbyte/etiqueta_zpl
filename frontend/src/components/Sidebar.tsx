@@ -46,6 +46,20 @@ const PALETTE: { type: ElementType; label: MessageKey; icon: React.ReactNode; fi
     ),
   },
   {
+    type: 'barcode1d',
+    label: 'element.barcode1d',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <rect x="2" y="3" width="1" height="10" fill="currentColor"/>
+        <rect x="4" y="3" width="1" height="10" fill="currentColor"/>
+        <rect x="6" y="3" width="2" height="10" fill="currentColor"/>
+        <rect x="9" y="3" width="1" height="10" fill="currentColor"/>
+        <rect x="11" y="3" width="2" height="10" fill="currentColor"/>
+        <rect x="14" y="3" width="1" height="10" fill="currentColor"/>
+      </svg>
+    ),
+  },
+  {
     type: 'qrcode',
     label: 'element.qrcode',
     icon: (

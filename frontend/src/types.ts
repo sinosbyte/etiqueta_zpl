@@ -1,6 +1,6 @@
 // 'raw' holds ZPL the editor cannot represent (e.g. ^FT, ^FB, ^B2, ^CI, ~SD).
 // It is not drawn on the canvas and is emitted back verbatim.
-export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'ellipse' | 'diagonal' | 'image' | 'comment' | 'raw' | 'table';
+export type ElementType = 'text' | 'barcode128' | 'barcodeI2of5' | 'barcode1d' | 'qrcode' | 'datamatrix' | 'rect' | 'line' | 'ellipse' | 'diagonal' | 'image' | 'comment' | 'raw' | 'table';
 
 export type Orientation = 'N' | 'R' | 'I' | 'B';
 
@@ -83,6 +83,7 @@ export interface DesignElement {
   moduleWidth?: number;       // barcode ^BY narrow bar width
   expectedChars?: number;     // barcode128 with a {{variable}}: characters of the value printed, for its length on the canvas
   ratio?: number;             // barcodeI2of5 ^BY wide-to-narrow ratio
+  symbology?: 'code39' | 'ean13' | 'upca';  // barcode1d: which code; omitted = ean13
   printLine?: boolean;        // barcode interpretation line; omitted = true
   codeSet?: 'A' | 'B' | 'C';  // barcode128 start code in ^FD (>9, >:, >;); omitted = none
   codeAuto?: boolean;         // barcode128 mode A (^BC ...,A): the printer packs digit runs in subset C; omitted = mode N

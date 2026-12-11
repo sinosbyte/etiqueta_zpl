@@ -22,6 +22,8 @@ const DEFAULT_SIZES: Record<ElementType, { width: number; height: number }> = {
   barcode128: { width: 268, height: 100 },
   // 14 digits, ^BY2,3: (14 * 9 + 9) modules x 2 dots
   barcodeI2of5: { width: 270, height: 100 },
+  // EAN-13: 95 modules x 2 dots
+  barcode1d: { width: 190, height: 100 },
   qrcode: { width: 100, height: 100 },
   // '1234567890' is a 12 x 12 symbol, 4 dots per module
   datamatrix: { width: 48, height: 48 },
@@ -39,6 +41,7 @@ const DEFAULT_VALUES: Partial<Record<ElementType, Partial<DesignElement>>> = {
   text: { value: 'New Text', fontSize: 34, fontName: '0' },
   barcode128: { value: '123456789', moduleWidth: 2 },
   barcodeI2of5: { value: '17896380197511', moduleWidth: 2, ratio: 3 },
+  barcode1d: { value: '789123456789', symbology: 'ean13', moduleWidth: 2 },
   qrcode: { value: 'https://example.com' },
   datamatrix: { value: '1234567890', dmModuleSize: 4 },
 };
